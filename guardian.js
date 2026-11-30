@@ -171,9 +171,9 @@
   function localNNState(history, now = Date.now()) {
     const latest = history.entries.filter(entry => !entry.falseAlarm && entry.at <= now)
       .sort((a, b) => b.at - a.at)[0];
-    if (!latest && !history.window) return null;
-    const start = history.window ? history.window.start : latest.at + NN_MINUTES_START * 60000;
-    const end = history.window ? history.window.end : latest.at + NN_MINUTES_END * 60000;
+    if (!latest) return null;
+    const start = latest.at + NN_MINUTES_START * 60000;
+    const end = latest.at + NN_MINUTES_END * 60000;
     const format = time => new Intl.DateTimeFormat("sv-SE", {
       timeZone: "Europe/Prague", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
     }).format(new Date(time));
@@ -189,7 +189,7 @@
     const label = `${dayLabel}${format(start)}–${format(end)}${gameDay(end) !== startDay ? " (+1 deň)" : ""}`;
     return { status: now < start ? "ok" : now <= end ? "action" : "unknown",
       text: `${now < start ? "Čakáme" : now <= end ? "Okno" : "Okno uplynulo"} ${label}`,
-      label, start, end, latest, manualWindow: Boolean(history.window) };
+      label, start, end, latest };
   }
   function readNNHistory(value) {
     if (value == null) return { entries: [] };
@@ -218,12 +218,6 @@
     day.setHours(Number(match[1]), Number(match[2]), 0, 0);
     if (day.getDate() !== expectedDay || day.getHours() !== Number(match[1]) || day.getMinutes() !== Number(match[2])) return null;
     return day.getTime();
-  }
-  function manualNNWindow(startValue, endValue, now = Date.now(), offset = 0) {
-    const start = timeOnDay(startValue, now, offset);
-    if (start === null) return null;
-    const end = timeOnDay(endValue, now, offset + (endValue < startValue ? 1 : 0));
-    return end === null ? null : { start, end };
   }
   function nnWatchDelay(mode = "human", random = Math.random) {
     const [min, max] = mode === "confirm" ? [250, 650] : [3500, 9500];
@@ -283,8 +277,6 @@
   function chooseNNState(history, mail, now = Date.now()) {
     const observed = localNNState({ entries: history.entries.filter(entry => entry.source === "watch") }, now);
     if (observed && observed.status !== "unknown") return { source: "local", view: observed };
-    const manualWindow = history.window && localNNState({ entries: [], window: history.window }, now);
-    if (manualWindow && manualWindow.status !== "unknown") return { source: "local", view: manualWindow };
     const manual = localNNState({ entries: history.entries.filter(entry => entry.source === "manual") }, now);
     if (manual && manual.status !== "unknown") return { source: "local", view: manual };
     const mailed = displayState("nn", mail, now);
@@ -311,20 +303,7 @@
             <p id="sgo-nn-mail"></p>
             <p id="sgo-nn-local"></p>
             <p class="sgo-nn-help">Ďalšie okno je 40–60 minút po platnom NN; čas zistenia môže byť nepresný.</p>
-            <p class="sgo-nn-help">Prednosť má platné vlastné zistenie, potom vlastné okno a napokon aktuálna pošta.</p>
-          </section>
-          <section class="sgo-nn-card" aria-label="Vlastné okno">
-            <h4>Vlastné okno</h4>
-            <p class="sgo-nn-help">Má prednosť pred odhadom zo záznamov. Koniec pred začiatkom znamená nasledujúci deň.</p>
-            <div class="sgo-nn-fields">
-              <label>Od<input id="sgo-nn-window-start" type="time"></label>
-              <label>Do<input id="sgo-nn-window-end" type="time"></label>
-            </div>
-            <label class="sgo-nn-day"><input id="sgo-nn-window-yesterday" type="checkbox"> Začiatok včera</label>
-            <div class="sgo-nn-buttons">
-              <button type="button" id="sgo-nn-save-window">Nastaviť okno</button>
-              <button type="button" id="sgo-nn-clear-window">Zrušiť okno</button>
-            </div>
+            <p class="sgo-nn-help">Prednosť má platné vlastné zistenie, potom ručný záznam a napokon aktuálna pošta.</p>
           </section>
           <section class="sgo-nn-card" aria-label="Pridať NN">
             <h4>Pridať NN</h4>
@@ -333,8 +312,9 @@
               <label class="sgo-nn-day"><input id="sgo-nn-yesterday" type="checkbox"> Včera</label>
             </div>
             <div class="sgo-nn-buttons"><button type="button" id="sgo-nn-add">Pridať vlastné NN</button></div>
+            <p id="sgo-nn-add-status" class="sgo-nn-feedback" role="status" aria-live="polite"></p>
           </section>
-          <p class="sgo-nn-help">Zadávaš čas prehliadača; okno sa zobrazuje v čase hry (Praha). Nový záznam alebo okno platí dnes, prípadne včera podľa voľby.</p>
+          <p class="sgo-nn-help">Zadávaš čas prehliadača; okno sa zobrazuje v čase hry (Praha). Nový záznam platí dnes, prípadne včera podľa voľby.</p>
           <section class="sgo-nn-card" aria-label="História NN">
             <h4>História NN</h4>
             <div id="sgo-nn-history"></div>
@@ -392,7 +372,7 @@
         const stampTime = state[key]?.time;
         const stamp = stampTime ? new Date(stampTime).toLocaleString("sk-SK") : "Zatiaľ nekontrolované";
         const windowDates = view.start != null ? ` · ${new Date(view.start).toLocaleString("sk-SK", { timeZone: "Europe/Prague" })} – ${new Date(view.end).toLocaleString("sk-SK", { timeZone: "Europe/Prague" })} (čas hry)` : "";
-        row.title = `${view.latest || view.manualWindow ? "Vlastný odhad · " : ""}${view.text}${windowDates} · ${stamp}${!view.latest && !view.manualWindow && state[key]?.error ? ` · ${state[key].error}` : ""}`;
+        row.title = `${view.latest ? "Vlastný odhad · " : ""}${view.text}${windowDates} · ${stamp}${!view.latest && state[key]?.error ? ` · ${state[key].error}` : ""}`;
         row.append(label, detail);
         if (key === "nn") { nnRow = row; updateNNRow(); }
         if (key === "casino" && casinoActions) row.append(casinoActions);
@@ -410,7 +390,7 @@
       $("#sgo-nn-stop").disabled = !watching;
       const local = localNNState(nnHistory);
       $("#sgo-nn-mail").textContent = `Pošta: ${displayState("nn", state.nn).text}${state.nn?.date ? ` · ${state.nn.date} ${state.nn.start}–${state.nn.end}` : ""}`;
-      $("#sgo-nn-local").textContent = local ? `Vlastný odhad: ${local.text} · ${local.manualWindow ? "ručne nastavené okno" : `NN ${new Date(local.latest.at).toLocaleString("sk-SK")} (${local.latest.source === "watch" ? "sledovanie" : "ručne"})`}` : "Vlastný odhad: zatiaľ nemáš platné zistenie.";
+      $("#sgo-nn-local").textContent = local ? `Vlastný odhad: ${local.text} · NN ${new Date(local.latest.at).toLocaleString("sk-SK")} (${local.latest.source === "watch" ? "sledovanie" : "ručne"})` : "Vlastný odhad: zatiaľ nemáš platné zistenie.";
       $("#sgo-nn-local").title = local ? `${new Date(local.start).toLocaleString("sk-SK", { timeZone: "Europe/Prague" })} – ${new Date(local.end).toLocaleString("sk-SK", { timeZone: "Europe/Prague" })} (čas hry)` : "";
       const nnList = $("#sgo-nn-history");
       nnList.replaceChildren();
@@ -485,12 +465,6 @@
         history = L.merge(await storage.get("sgo-lottery-history") || []);
         config = await storage.get("sgo-gist-config") || {};
         nnHistory = readNNHistory(await storage.get(NN_HISTORY_KEY));
-        $("#sgo-nn-window-start").value = nnHistory.window ? localInputTime(nnHistory.window.start) : "";
-        $("#sgo-nn-window-end").value = nnHistory.window ? localInputTime(nnHistory.window.end) : "";
-        if (nnHistory.window) {
-          const yesterday = new Date(); yesterday.setHours(12, 0, 0, 0); yesterday.setDate(yesterday.getDate() - 1);
-          $("#sgo-nn-window-yesterday").checked = new Date(nnHistory.window.start).toDateString() === yesterday.toDateString();
-        }
         $("#sgo-gist-id").value = config.id || "";
         $("#sgo-gist-token").value = config.token || "";
         $("#sgo-casino-pure-random").checked = Boolean(config.pureRandom);
@@ -537,40 +511,19 @@
       try {
         await ready;
         if (!restored) throw new Error("Evidenciu NN sa nepodarilo načítať.");
-        const at = parseNNTime($("#sgo-nn-time").value, Date.now(), $("#sgo-nn-yesterday").checked ? -1 : 0);
-        if (at === null) throw new Error("Zadaj platný čas NN, ktorý nie je v budúcnosti.");
+        const now = Date.now();
+        const at = timeOnDay($("#sgo-nn-time").value, now, $("#sgo-nn-yesterday").checked ? -1 : 0);
+        if (at === null) throw new Error("Zadaj platný čas výskytu NN.");
+        if (at > now) throw new Error("Čas NN je v budúcnosti. Zadaj čas, keď NN už nastalo, alebo označ Včera.");
         const entry = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, at, source: "manual", falseAlarm: false };
         await saveNNHistory({ ...nnHistory, entries: [...nnHistory.entries, entry] }, "Vlastné NN uložené.");
         $("#sgo-nn-time").value = "";
         $("#sgo-nn-yesterday").checked = false;
+        $("#sgo-nn-add-status").dataset.error = "false";
+        $("#sgo-nn-add-status").textContent = "Vlastné NN uložené. Ďalšie okno je 40–60 minút po zadanom čase.";
       } catch (error) {
-        $("#sgo-guardian-status").textContent = `NN: ${error.message}`;
-        log(`NN: ${error.message}`, "error");
-      }
-    });
-    $("#sgo-nn-save-window").addEventListener("click", async () => {
-      try {
-        await ready;
-        if (!restored) throw new Error("Evidenciu NN sa nepodarilo načítať.");
-        const startValue = $("#sgo-nn-window-start").value;
-        const endValue = $("#sgo-nn-window-end").value;
-        const window = manualNNWindow(startValue, endValue, Date.now(), $("#sgo-nn-window-yesterday").checked ? -1 : 0);
-        if (!window) throw new Error("Zadaj platný začiatok a koniec vlastného okna.");
-        await saveNNHistory({ ...nnHistory, window }, "Vlastné okno NN uložené; má prednosť pred odhadom zo záznamov.");
-      } catch (error) {
-        $("#sgo-guardian-status").textContent = `NN: ${error.message}`;
-        log(`NN: ${error.message}`, "error");
-      }
-    });
-    $("#sgo-nn-clear-window").addEventListener("click", async () => {
-      try {
-        await ready;
-        if (!restored) throw new Error("Evidenciu NN sa nepodarilo načítať.");
-        await saveNNHistory({ ...nnHistory, window: null }, "Vlastné okno zrušené; používa sa odhad zo záznamov.");
-        $("#sgo-nn-window-start").value = "";
-        $("#sgo-nn-window-end").value = "";
-        $("#sgo-nn-window-yesterday").checked = false;
-      } catch (error) {
+        $("#sgo-nn-add-status").dataset.error = "true";
+        $("#sgo-nn-add-status").textContent = error.message;
         $("#sgo-guardian-status").textContent = `NN: ${error.message}`;
         log(`NN: ${error.message}`, "error");
       }
@@ -816,7 +769,7 @@
   }
   const api = {
     pageText, readBonus, readCasino, readNN, readRanking, readTarget, readRunner,
-    isPlanetMarket, readMarketOffers, localNNState, chooseNNState, readNNHistory, timeOnDay, manualNNWindow, nnWatchDelay, showNNAlert, displayState, mount
+    isPlanetMarket, readMarketOffers, localNNState, chooseNNState, readNNHistory, timeOnDay, nnWatchDelay, showNNAlert, displayState, mount
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SGOGuardian = api;

@@ -86,8 +86,6 @@ test("local NN estimate uses fixed 40–60 minute interval and last valid event 
   assert.equal(G.localNNState(history, at + 40 * 60000).latest.id, "1");
   assert.equal(G.localNNState(history, at).text, "Čakáme zajtra 00:25–00:45");
   assert.equal(G.localNNState(history, at + 40 * 60000).text, "Okno 00:25–00:45");
-  const acrossMidnight = { ...history, window: { start: at, end: at + 30 * 60000 } };
-  assert.equal(G.localNNState(acrossMidnight, at).text, "Okno 23:45–00:15 (+1 deň)");
   const legacy = { ...history, min: 10, max: 20 };
   assert.equal(G.localNNState(legacy, at + 15 * 60000).status, "ok");
   assert.equal(G.localNNState(G.readNNHistory(legacy), at + 40 * 60000).status, "action");
@@ -95,9 +93,8 @@ test("local NN estimate uses fixed 40–60 minute interval and last valid event 
   assert.deepEqual(G.readNNHistory(null), { entries: [] });
   assert.equal(G.localNNState({ ...history, entries: [history.entries[1]] }, at + 15 * 60000), null);
   const override = { ...history, window: { start: at + 10 * 60000, end: at + 20 * 60000 } };
-  assert.equal(G.localNNState(override, at + 15 * 60000).status, "action");
-  assert.equal(G.localNNState(override, at + 15 * 60000).manualWindow, true);
-  assert.equal(G.localNNState({ ...override, entries: [] }, at + 15 * 60000).status, "action");
+  assert.equal(G.localNNState(override, at + 15 * 60000).status, "ok", "Legacy window is ignored");
+  assert.equal(G.localNNState({ ...override, entries: [] }, at + 15 * 60000), null);
   assert.throws(() => G.readNNHistory({ entries: null }), /poškodená/);
   assert.throws(() => G.readNNHistory({ ...history, window: { start: at + 1, end: at } }), /poškodená/);
 });
@@ -109,8 +106,9 @@ test("NN chooses valid observed, manual then mail windows and expires automatica
   const history = { entries: [watched, manual], window: { start: now + 60000, end: now + 1800000 }, source: "mail" };
   assert.equal(G.chooseNNState(history, mail, now).view.latest.id, "watch");
   const fake = { ...history, entries: [{ ...watched, falseAlarm: true }, manual] };
-  assert.equal(G.chooseNNState(fake, mail, now).view.manualWindow, true);
+  assert.equal(G.chooseNNState(fake, mail, now).view.latest.id, "manual");
   assert.equal(G.chooseNNState({ entries: [manual] }, mail, now).view.latest.id, "manual");
+  assert.equal(G.chooseNNState({ entries: [], window: history.window }, mail, now).source, "mail", "Legacy window cannot override mail");
   assert.equal(G.chooseNNState({ entries: [{ ...watched, at: now - 61 * 60000 }] }, mail, now).source, "mail");
   assert.equal(G.chooseNNState({ entries: [], window: { start: now - 2, end: now - 1 } }, mail, now).source, "mail");
   assert.equal(G.chooseNNState({ entries: [manual], window: { start: now - 2, end: now - 1 } }, mail, now).view.latest.id, "manual");
@@ -127,15 +125,6 @@ test("NN time-only inputs use the selected day, preserve history dates and handl
   assert.equal(G.timeOnDay("23:45", reference, -1), new Date(2026, 10, 3, 23, 45).getTime());
   assert.equal(G.timeOnDay("24:15", reference), null);
   assert.equal(G.timeOnDay("", reference), null);
-  assert.deepEqual(G.manualNNWindow("23:40", "00:20", reference), {
-    start: new Date(2026, 10, 4, 23, 40).getTime(),
-    end: new Date(2026, 10, 5, 0, 20).getTime()
-  });
-  assert.deepEqual(G.manualNNWindow("23:40", "00:20", reference, -1), {
-    start: new Date(2026, 10, 3, 23, 40).getTime(),
-    end: new Date(2026, 10, 4, 0, 20).getTime()
-  });
-  assert.equal(G.manualNNWindow("10:00", "", reference), null);
 });
 
 function targetDoc(name, power, attackLinks = []) {
@@ -547,6 +536,22 @@ test("NN watch ignores initial and fake offers, confirms after 3 consecutive ref
   assert.equal(G.localNNState(store["sgo-nn-history"], detected + 15 * 60000).status, "ok", "Old interval is ignored");
   assert.equal(G.localNNState(store["sgo-nn-history"], detected + 40 * 60000).status, "action");
   assert.doesNotMatch(container.innerHTML, /sgo-nn-(min|max|save-interval)/);
+  assert.doesNotMatch(container.innerHTML, /sgo-nn-window-|sgo-nn-save-window/);
+  const mockNow = t.mock.method(Date, "now", () => new Date(2026, 10, 4, 12, 0).getTime());
+  container.querySelector("#sgo-nn-time").value = "";
+  await container.querySelector("#sgo-nn-add").listeners.click();
+  assert.match(container.querySelector("#sgo-nn-add-status").textContent, /Zadaj platný čas/);
+  container.querySelector("#sgo-nn-time").value = "12:01";
+  await container.querySelector("#sgo-nn-add").listeners.click();
+  assert.match(container.querySelector("#sgo-nn-add-status").textContent, /budúcnosti.*Včera/);
+  assert.equal(container.querySelector("#sgo-nn-add-status").dataset.error, "true");
+  assert.equal(store["sgo-nn-history"].entries.length, 1, "Invalid times do not create an entry");
+  container.querySelector("#sgo-nn-yesterday").checked = true;
+  await container.querySelector("#sgo-nn-add").listeners.click();
+  assert.equal(store["sgo-nn-history"].entries[1].at, new Date(2026, 10, 3, 12, 1).getTime());
+  await container.querySelector("#sgo-nn-history").children[1].children[4].listeners.click();
+  assert.equal(store["sgo-nn-history"].entries.length, 1);
+  mockNow.mock.restore();
   const past = new Date(Date.now() - 3 * 3600000);
   const localPast = new Date(past.getTime() - past.getTimezoneOffset() * 60000).toISOString().slice(11, 16);
   container.querySelector("#sgo-nn-time").value = localPast;
@@ -555,10 +560,17 @@ test("NN watch ignores initial and fake offers, confirms after 3 consecutive ref
   await container.querySelector("#sgo-nn-add").listeners.click();
   assert.equal(store["sgo-nn-history"].entries.length, 1, "Failed write does not create an entry");
   assert.match(container.querySelector("#sgo-guardian-status").textContent, /storage offline/);
+  assert.match(container.querySelector("#sgo-nn-add-status").textContent, /storage offline/);
   failNNWrite = false;
   await container.querySelector("#sgo-nn-add").listeners.click();
   assert.equal(store["sgo-nn-history"].entries.length, 2);
   assert.equal(store["sgo-nn-history"].entries[1].source, "manual");
+  assert.match(container.querySelector("#sgo-nn-add-status").textContent, /40–60 minút/);
+  assert.equal(container.querySelector("#sgo-nn-add-status").dataset.error, "false");
+  const addedAt = store["sgo-nn-history"].entries[1].at;
+  const estimate = G.localNNState({ entries: [store["sgo-nn-history"].entries[1]] }, addedAt);
+  assert.equal(estimate.start, addedAt + 40 * 60000);
+  assert.equal(estimate.end, addedAt + 60 * 60000);
   const manual = container.querySelector("#sgo-nn-history").children[1];
   manual.children[1].value = localPast;
   await manual.children[2].listeners.click();
@@ -568,13 +580,6 @@ test("NN watch ignores initial and fake offers, confirms after 3 consecutive ref
   assert.equal(store["sgo-nn-history"].entries[1].at, G.timeOnDay("00:01", past.getTime()), "Editing retains the original date");
   await container.querySelector("#sgo-nn-history").children[1].children[4].listeners.click();
   assert.equal(store["sgo-nn-history"].entries.length, 1);
-  container.querySelector("#sgo-nn-window-start").value = "10:00";
-  container.querySelector("#sgo-nn-window-end").value = "10:30";
-  await container.querySelector("#sgo-nn-save-window").listeners.click();
-  assert.equal(store["sgo-nn-history"].window.start, G.timeOnDay("10:00", Date.now()));
-  assert.match(container.querySelector("#sgo-nn-local").textContent, /ručne nastavené okno/);
-  await container.querySelector("#sgo-nn-clear-window").listeners.click();
-  assert.equal(store["sgo-nn-history"].window, null);
   assert.match(container.querySelector("#sgo-guardian-items").children[2].children[1].textContent, /^Vlastné/);
   assert.match(container.querySelector("#sgo-nn-mail").textContent, /Pošta:/);
   assert.match(container.querySelector("#sgo-nn-local").textContent, /Vlastný odhad:/);

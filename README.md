@@ -82,18 +82,18 @@ planety alebo typu sa overovanie zacina znova. Ani tri kontroly nezarucuju,
 ze nejde o falosnu ponuku. Po potvrdeni ulozi cas prveho zachytenia a vykresli
 mimo panela cervene upozornenie **MAME NN!**, ktore zmizne kliknutim kamkolvek.
 V **Evidencii NN** su oddelene karty pre porovnanie posty a vlastneho odhadu,
-vlastne okno, rucny zaznam a historiu. Dalsie okno sa pocita pevne 40–60 minut
+rucny zaznam a historiu. Dalsie okno sa pocita pevne 40–60 minut
 od posledneho platneho vlastneho zaznamu; cas zistenia moze byt nepresny.
 Starsie nastavene intervaly sa ignoruju. Cas NN mozno zadat
 rucne alebo upravit, zaznam oznacit za falosny, obnovit alebo vymazat; falosne
-zaznamy sa do odhadu nezapocitavaju. Vlastne ocakavane okno mozno nastavit aj
-priamo. Na hlavnom riadku ma prednost neuplynute okno z vlastneho sledovania,
-potom neuplynute rucne okno alebo zaznam a napokon neuplynute hlasenie z posty.
-Ak vsetky uplynuli, stav je neznamy; starsie nastavenie zdroja sa ignoruje.
+zaznamy sa do odhadu nezapocitavaju. Na hlavnom riadku ma prednost neuplynute
+okno z vlastneho sledovania, potom neuplynuty rucny zaznam a napokon neuplynute
+hlasenie z posty. Ak vsetky uplynuli, stav je neznamy; starsie rucne zadane
+okno a nastavenie zdroja sa ignoruju, ale zostavaju ulozene.
 Evidencia sa uklada lokalne, neposiela
 postu a nesynchronizuje sa s inymi zariadeniami. Rucne sa zadava iba cas:
-novy zaznam a zaciatok vlastneho okna patria dnesku, mozno zvolit aj vcera.
-Koniec okna skor ako zaciatok znamena nasledujuci den. Uprava stareho zaznamu
+novy zaznam patri dnesku, mozno zvolit aj vcera. Buduci cas sa odmietne s
+hlaskou pri tlacidle. Uprava stareho zaznamu
 zachova jeho povodny den. Datum zostava v historii a presne datumy okna v
 popise pri prejdeni mysou. Zadany cas pouziva casove pasmo prehliadaca,
 odhadovane okno cas hry Europe/Prague. Postu aj vlastne odhady vidno v evidencii.
