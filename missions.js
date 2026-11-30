@@ -3,6 +3,7 @@
   const LOG_KEY = "sgo-missions-log";
   const PENDING_KEY = "sgo-missions-pending";
   const base = { page: "jednotky", akce: "sgc-team" };
+  const categories = ["bojova", "vedecka", "diplomaticka", "pruzkumna", "zachranna", "specialni"];
   const clean = value => String(value || "").replace(/\s+/g, " ").trim();
   function gameUrl(section, extra = {}) {
     const url = new URL("game.php", location.href);
@@ -22,11 +23,18 @@
       const match = /^location\.href='game\.php\?page=jednotky&akce=sgc-team&s=mise_detail&id=(\d+)'$/.exec(card.getAttribute("onclick") || "");
       const name = clean(card.querySelector(".sg-mise-overlay-nazev")?.textContent);
       if (!match || !name) throw new Error("Nerozpoznaná dostupná misia; zoznam nebol spracovaný.");
+      const category = card.getAttribute("data-kategorie");
+      if (!categories.includes(category)) throw new Error(`Nerozpoznaný typ misie ${name}; vysielanie bolo zastavené.`);
       const price = clean(card.textContent).match(/Cena:\s*([\d\s]+)\s*NAQ/i);
-      result.push({ id: match[1], name, planet: /Planeta\s*-\s*šance na získání/i.test(card.textContent), price: price ? `${clean(price[1])} NAQ` : null });
+      result.push({ id: match[1], name, category, planet: /Planeta\s*-\s*šance na získání/i.test(card.textContent), price: price ? `${clean(price[1])} NAQ` : null });
     }
     if (new Set(result.map(item => item.id)).size !== result.length) throw new Error("Duplicitné misie v zozname.");
     return result.sort((a, b) => Number(b.planet) - Number(a.planet));
+  }
+  function chooseTactic(category, score) {
+    if (!categories.includes(category) || !Number.isFinite(score)) throw new Error("Nerozpoznaný typ misie alebo skóre tímu.");
+    if (category === "diplomaticka") return { value: "diplomaticky", label: "diplomatická" };
+    return score >= 130 ? { value: "agresivni", label: "agresívna" } : { value: "opatrny", label: "opatrná" };
   }
   function missionTeams(doc, missionId) {
     if (missionId) {
@@ -66,12 +74,27 @@
   }
   function mount(container, { getDocument, canEdit, delay = ms => new Promise(resolve => setTimeout(resolve, ms)), random = Math.random, post = fetch }) {
     container.innerHTML = `<div class="sgo-missions">
-      <p class="sgo-hint">Časové liečenie a náhodné XP sú samostatné od vysielania. Misie môžu stáť suroviny.</p>
-      <div class="sgo-missions-actions"><button type="button" id="sgo-missions-prepare">Liečiť a prideliť XP</button><button type="button" id="sgo-missions-send">Vyslať tímy</button><button type="button" id="sgo-missions-stop" disabled>Zastaviť</button></div>
-      <p class="sgo-hint">Najprv misie s planétou, potom ostatné. Iba skóre nad 100 %, taktika opatrný.</p>
-      <p id="sgo-missions-status" role="status"></p>
-      <div id="sgo-missions-pending" hidden><p>Výsledok poslednej akcie nie je istý. Over ho v hre pred pokračovaním.</p><button type="button" id="sgo-missions-ack">Overil som stav v hre</button></div>
-      <div class="sgo-missions-log" id="sgo-missions-log" role="log" aria-live="polite"></div>
+      <div class="sgo-missions-intro">
+        <div><span class="sgo-eyebrow">TAKTICKÝ TÍM</span><h2>Misie</h2></div>
+        <span class="sgo-missions-badge">Ručné spustenie</span>
+      </div>
+      <section class="sgo-missions-card" aria-labelledby="sgo-missions-prepare-title">
+        <div class="sgo-missions-card-heading"><span class="sgo-missions-number" aria-hidden="true">01</span><div><h3 id="sgo-missions-prepare-title">Príprava tímov</h3><p>Časové liečenie zranených členov a náhodné rozdelenie dostupných XP.</p></div></div>
+        <button type="button" id="sgo-missions-prepare" class="sgo-missions-button">Liečiť a prideliť XP</button>
+      </section>
+      <section class="sgo-missions-card" aria-labelledby="sgo-missions-send-title">
+        <div class="sgo-missions-card-heading"><span class="sgo-missions-number" aria-hidden="true">02</span><div><h3 id="sgo-missions-send-title">Vyslanie na misie</h3><p>Najprv misie s možnosťou zisku planéty, potom ostatné.</p></div></div>
+        <div class="sgo-missions-rules"><span>Skóre nad 100 %</span><span>Diplomacia: diplomatická</span><span>Od 130 %: agresívna</span><span>Inak opatrná</span></div>
+        <p class="sgo-missions-warning">Misie môžu spotrebovať suroviny. Agresívna taktika zvyšuje riziko zranenia a smrti.</p>
+        <button type="button" id="sgo-missions-send" class="sgo-missions-button">Vyslať tímy</button>
+      </section>
+      <section class="sgo-missions-progress" aria-labelledby="sgo-missions-progress-title">
+        <div class="sgo-missions-progress-heading"><h3 id="sgo-missions-progress-title">Priebeh</h3><button type="button" id="sgo-missions-stop" disabled>Zastaviť</button></div>
+        <p id="sgo-missions-status" role="status">Pripravené na spustenie.</p>
+        <div id="sgo-missions-pending" hidden><p>Výsledok poslednej akcie nie je istý. Over ho v hre pred pokračovaním.</p><button type="button" id="sgo-missions-ack">Overil som stav v hre</button></div>
+        <div class="sgo-missions-log-heading"><strong>Denník</strong><span>Aktuálna relácia</span></div>
+        <div class="sgo-missions-log" id="sgo-missions-log" role="log" aria-label="Denník misií" aria-live="polite"></div>
+      </section>
     </div>`;
     const $ = selector => container.querySelector(selector);
     let working = false;
@@ -156,8 +179,10 @@
         while (!stopped) {
           const team = teams.find(t => t.available && t.score > 100 && !sent.has(t.id));
           if (!team) break;
+          const tactic = chooseTactic(mission.category, team.score);
+          if (!doc.querySelector(`.sg-taktika[data-taktika="${tactic.value}"]`)) throw new Error(`${mission.name}: taktika ${tactic.label} nie je v detaile dostupná.`);
           await pause();
-          if (await action("odeslat_na_misi.php", { tym_id: team.id, mise_id: mission.id, taktika: "opatrny" }, `${team.name} → ${mission.name} (${team.score} %)${mission.planet ? " · planéta" : ""}${mission.price ? ` · cena ${mission.price}` : ""}`)) sent.add(team.id);
+          if (await action("odeslat_na_misi.php", { tym_id: team.id, mise_id: mission.id, taktika: tactic.value }, `${team.name} → ${mission.name} (${team.score} %) · taktika ${tactic.label}${mission.planet ? " · planéta" : ""}${mission.price ? ` · cena ${mission.price}` : ""}`)) sent.add(team.id);
           else break;
           await pause();
           doc = await getDocument(gameUrl("mise_detail", { id: mission.id }));
@@ -187,7 +212,7 @@
     draw();
     return { get isWorking() { return working; } };
   }
-  const api = { missionList, missionTeams, memberIds, memberActions, mount };
+  const api = { missionList, missionTeams, memberIds, memberActions, chooseTactic, mount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SGOMissions = api;
 })(globalThis);

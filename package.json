@@ -1,6 +1,6 @@
 {
   "name": "stargame-pomocnik",
-  "version": "0.6.12",
+  "version": "0.7.0",
   "private": true,
   "scripts": {
     "build": "node scripts/build-userscript.js",

@@ -285,8 +285,12 @@ zacina v hre, neuzdravi clena okamzite. Mrtvych clenov neozivuje.
 
 Tlacidlo **Vyslať tímy** nacita zoznam misii a detaily, uprednostni misie
 s vyslovne uvedenou sancou na planetu a nasledne skusa ostatne. Tim vysle
-iba pri hre zobrazovanom skore **viac ako 100 %**, s taktikou opatrny;
-100 % a menej zaznamena do denniku a preskoci. Pouziva aktualny zoznam
+iba pri hre zobrazovanom skore **viac ako 100 %**; 100 % a menej zaznamena
+do denniku a preskoci. Diplomaticke misie pouzivaju diplomaticku taktiku,
+ostatne pri skore aspon 130 % agresivnu, inak opatrnu. Taktika je uvedena
+v denniku. Podla popisu hry agresivna taktika zvysuje riziko zranenia a smrti;
+hra neuvádza presny vplyv taktiky na uspech, takze zobrazene skore nie je
+zarukou uspechu. Pouziva aktualny zoznam
 misii; v hre musi byt aktivny filter **Vsechny**. Hra moze za vyslanie
 uctovat suroviny. Dostupnu cenu zobrazuje v denniku; zisk planety nie je
 zaruceny. Medzi krokmi su kratke premenlive pauzy, ktore nezarucuju sulad

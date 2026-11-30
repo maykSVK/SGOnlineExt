@@ -117,11 +117,30 @@
 #sgo-addon .sgo-feature-card { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; min-height: 48px; text-align: left; padding: 7px; margin: 0; }
 #sgo-addon .sgo-feature-card > span:nth-child(2) { flex: 1; min-width: 0; }
 #sgo-addon .sgo-feature-card strong { display: block; font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
-#sgo-addon .sgo-missions-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-#sgo-addon .sgo-missions-actions button { padding: 7px; font-size: 11px; }
-#sgo-addon #sgo-missions-status { color: #b7c8d9; font-size: 11px; }
-#sgo-addon #sgo-missions-pending { padding: 8px; border: 1px solid #ff8e83; border-radius: 6px; color: #ffb1a3; }
-#sgo-addon .sgo-missions-log { max-height: 270px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #b7c8d9; font-size: 11px; line-height: 1.5; }
+#sgo-addon .sgo-missions { display: grid; gap: 10px; padding: 16px; }
+#sgo-addon .sgo-missions-intro { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#sgo-addon .sgo-missions-intro h2 { margin: 3px 0 0; color: var(--sgo-text); font-size: 19px; line-height: 1.2; }
+#sgo-addon .sgo-missions-badge { padding: 4px 8px; border: 1px solid #65dec333; border-radius: 6px; color: #a4ead8; background: #65dec30d; font-size: 10px; white-space: nowrap; }
+#sgo-addon .sgo-missions-card, #sgo-addon .sgo-missions-progress { min-width: 0; padding: 13px; border: 1px solid #33475e; border-radius: 10px; background: #152136; }
+#sgo-addon .sgo-missions-card-heading { display: flex; align-items: flex-start; gap: 10px; }
+#sgo-addon .sgo-missions-number { display: grid; place-items: center; flex: 0 0 28px; height: 28px; border: 1px solid #65dec344; border-radius: 8px; background: #65dec311; color: var(--sgo-accent); font-size: 10px; font-weight: 700; }
+#sgo-addon .sgo-missions h3 { margin: 0; color: var(--sgo-text); font-size: 13px; line-height: 1.4; }
+#sgo-addon .sgo-missions-card-heading p { margin: 4px 0 0; color: #a4b7ce; font-size: 11px; line-height: 1.5; }
+#sgo-addon .sgo-missions-button { width: 100%; margin-top: 12px; padding: 9px 12px; border-color: #65dec355; background: #1d3c45; color: #b0f4e3; font-size: 12px; }
+#sgo-addon .sgo-missions-button:hover:not(:disabled) { background: #28525a; border-color: #65dec3; }
+#sgo-addon .sgo-missions-rules { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+#sgo-addon .sgo-missions-rules span { padding: 3px 7px; border-radius: 5px; background: #0e1c2c; color: #b7cde3; font-size: 10px; }
+#sgo-addon .sgo-missions-warning { margin: 8px 0 0; color: #eac57c; font-size: 10px; line-height: 1.4; }
+#sgo-addon .sgo-missions-progress-heading, #sgo-addon .sgo-missions-log-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#sgo-addon #sgo-missions-stop { padding: 5px 9px; border-color: #ff9a8944; background: #ff9a8910; color: #ffb1a3; font-size: 11px; }
+#sgo-addon #sgo-missions-status { margin: 7px 0 0; color: #b7c8d9; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+#sgo-addon #sgo-missions-pending { margin-top: 10px; padding: 10px; border: 1px solid #ff8e83; border-radius: 7px; color: #ffb1a3; font-size: 11px; }
+#sgo-addon #sgo-missions-pending p { margin: 0 0 8px; }
+#sgo-addon #sgo-missions-pending button { font-size: 11px; }
+#sgo-addon .sgo-missions-log-heading { margin-top: 12px; padding-top: 10px; border-top: 1px solid #33475e; color: #c8d8e9; font-size: 11px; }
+#sgo-addon .sgo-missions-log-heading span { color: var(--sgo-muted); font-size: 10px; }
+#sgo-addon .sgo-missions-log { max-height: 270px; margin-top: 7px; padding: 9px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #28374e; border-radius: 7px; background: #0e1c2c; color: #b7c8d9; font-size: 11px; line-height: 1.5; }
+#sgo-addon .sgo-missions-log:empty::before { content: "Zatiaľ bez udalostí."; color: var(--sgo-muted); }
 #sgo-addon .sgo-feature-icon { color: var(--sgo-accent); font-size: 11px; font-weight: 400; }
 #sgo-addon #sgo-population-feature { padding: 16px 20px; }
 #sgo-addon .sgo-feature-heading h3 { margin: 5px 0 0; font-size: 19px; color: var(--sgo-text); text-align: left; }

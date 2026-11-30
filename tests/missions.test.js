@@ -9,9 +9,9 @@ const element = props => ({
   getAttribute: name => props.attributes?.[name] ?? null,
   querySelector: selector => props.children?.[selector] || null
 });
-function card(id, planet = false) {
+function card(id, planet = false, category = "bojova") {
   return element({
-    attributes: { onclick: `location.href='game.php?page=jednotky&akce=sgc-team&s=mise_detail&id=${id}'` },
+    attributes: { onclick: `location.href='game.php?page=jednotky&akce=sgc-team&s=mise_detail&id=${id}'`, "data-kategorie": category },
     textContent: planet ? "Planeta - šance na získání" : "Odměna",
     children: { ".sg-mise-overlay-nazev": { textContent: `Misia ${id}` }, button: { disabled: false } }
   });
@@ -28,8 +28,8 @@ function team(id, score, available = true) {
     children: { ".sg-tym-name": { textContent: `Tím ${id}` }, ".sg-tym-percent": { textContent: `${score}%` } }
   });
 }
-function detail(teams, id = "1") {
-  return { querySelector: selector => selector === "#btnOdeslat" ? {} : null,
+function detail(teams, id = "1", tactics = ["opatrny", "agresivni", "diplomaticky"]) {
+  return { querySelector: selector => selector === "#btnOdeslat" || tactics.some(value => selector === `.sg-taktika[data-taktika="${value}"]`) ? {} : null,
     querySelectorAll: selector => selector === "script" ? [{ textContent: `body: \`tym_id=1&mise_id=${id}&taktika=opatrny\`` }] : teams };
 }
 function member(id, { heal = false, xp = false } = {}) {
@@ -57,12 +57,32 @@ function success(url, message = "Hotovo") {
   return { ok: true, redirected: false, url, json: async () => ({ success: true, message }) };
 }
 
+test("mission interface separates preparation, dispatch and session log", t => {
+  const ui = setup(t, async () => ({}), async () => ({}));
+  assert.match(ui.container.innerHTML, /aria-labelledby="sgo-missions-prepare-title"/);
+  assert.match(ui.container.innerHTML, /aria-labelledby="sgo-missions-send-title"/);
+  assert.match(ui.container.innerHTML, /aria-labelledby="sgo-missions-progress-title"/);
+  assert.match(ui.container.innerHTML, /role="log" aria-label="Denník misií"/);
+  assert.equal(ui.get("#sgo-missions-stop").disabled, true);
+  assert.equal(ui.get("#sgo-missions-pending").hidden, true);
+});
+
 test("mission parsers prioritize planets and require strictly greater than 100 percent", () => {
   assert.deepEqual(M.missionList(list([card("1"), card("2", true)])).map(x => x.id), ["2", "1"]);
   const teams = M.missionTeams(detail([team("1", 100), team("2", 101), team("3", 150, false)]));
   assert.deepEqual(teams.filter(t => t.available && t.score > 100).map(t => t.id), ["2"]);
   assert.throws(() => M.missionList({ querySelector: () => null }), /Všetky/);
   assert.throws(() => M.missionTeams(detail([team("2", "??")])), /skóre/);
+  assert.throws(() => M.missionList(list([card("1", false, "neznama")])), /Nerozpoznaný typ/);
+});
+
+test("tactic uses diplomatic category first and exact 130 percent threshold", () => {
+  assert.equal(M.chooseTactic("diplomaticka", 150).value, "diplomaticky");
+  assert.equal(M.chooseTactic("diplomaticka", 101).value, "diplomaticky");
+  assert.equal(M.chooseTactic("bojova", 129.9).value, "opatrny");
+  assert.equal(M.chooseTactic("bojova", 130).value, "agresivni");
+  assert.equal(M.chooseTactic("vedecka", 150).value, "agresivni");
+  assert.throws(() => M.chooseTactic("neznama", 150), /Nerozpoznaný/);
 });
 
 test("dispatch skips low scores, prefers planet missions and does not repeat sent teams", async t => {
@@ -77,6 +97,30 @@ test("dispatch skips low scores, prefers planet missions and does not repeat sen
   assert.deepEqual(calls.map(x => [x.tym_id, x.mise_id]), [["2", "2"], ["1", "1"]]);
   assert.match(ui.get("#sgo-missions-log").textContent, /Tím 1 má 100 %, nevysielam/);
   assert.match(ui.get("#sgo-missions-log").textContent, /Vyslaných tímov: 2/);
+  assert.deepEqual(calls.map(x => x.taktika), ["opatrny", "opatrny"]);
+});
+
+test("dispatch sends selected tactics and logs them, without sending unavailable tactics", async t => {
+  const calls = [];
+  const docs = async url => {
+    const p = new URL(url).searchParams;
+    if (p.get("s") === "mise") return list([card("1", true, "diplomaticka"), card("2", false, "bojova")]);
+    return detail(p.get("id") === "1" ? [team("1", 150)] : [team("2", 130)], p.get("id"));
+  };
+  const ui = setup(t, docs, async (url, opts) => { calls.push(Object.fromEntries(opts.body)); return success(url); });
+  await ui.get("#sgo-missions-send").listeners.click();
+  assert.deepEqual(calls.map(x => x.taktika), ["diplomaticky", "agresivni"]);
+  assert.match(ui.get("#sgo-missions-log").textContent, /taktika diplomatická/);
+  assert.match(ui.get("#sgo-missions-log").textContent, /taktika agresívna/);
+});
+
+test("dispatch stops if chosen tactic is missing from game detail", async t => {
+  let posts = 0;
+  const ui = setup(t, async url => new URL(url).searchParams.get("s") === "mise" ? list([card("1")]) : detail([team("1", 130)], "1", ["opatrny"]),
+    async url => { posts++; return success(url); });
+  await ui.get("#sgo-missions-send").listeners.click();
+  assert.equal(posts, 0);
+  assert.match(ui.get("#sgo-missions-log").textContent, /taktika agresívna nie je v detaile dostupná/);
 });
 
 test("ambiguous response blocks further actions until acknowledged", async t => {
