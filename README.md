@@ -276,6 +276,29 @@ Tlacidlo **Vsetky funkcie** vrati hlavne menu. Utoky so svojim nastavenim
 a dennikom su v samostatnom podmenu. Prebiehajuca seria sa otvorenim menu nerusi;
 na jej zastavenie pouzi **Zastavit** v podmenu utokov.
 
+### Misie
+
+Sekcia **Misie** sa spusta iba rucne. Tlacidlo **Liečiť a prideliť XP**
+prechadza clenov timov, ktore nie su na misii, a pouziva len dostupne casove
+liecenie a nahodne rozdelenie vsetkych dostupnych XP. Casove liecenie sa
+zacina v hre, neuzdravi clena okamzite. Mrtvych clenov neozivuje.
+
+Tlacidlo **Vyslať tímy** nacita zoznam misii a detaily, uprednostni misie
+s vyslovne uvedenou sancou na planetu a nasledne skusa ostatne. Tim vysle
+iba pri hre zobrazovanom skore **viac ako 100 %**, s taktikou opatrny;
+100 % a menej zaznamena do denniku a preskoci. Pouziva aktualny zoznam
+misii; v hre musi byt aktivny filter **Vsechny**. Hra moze za vyslanie
+uctovat suroviny. Dostupnu cenu zobrazuje v denniku; zisk planety nie je
+zaruceny. Medzi krokmi su kratke premenlive pauzy, ktore nezarucuju sulad
+s pravidlami hry ani ochranu pred detekciou.
+
+Dennik zostava iba v aktualnej relacii prehliadaca. **Zastaviť** zabrani
+dalsim krokom, ale neprerusi uz odoslanu poziadavku. Ak odpoved na akciu
+chyba alebo je nejednoznacna, dalsie akcie sa zablokuju az do rucneho
+overenia v hre a potvrdenia v paneli; nedochadza k automatickemu opakovaniu.
+Zatvorenie karty odstrani aj tento zaznam, preto pri takomto preruseni najprv
+over stav v hre.
+
 ### Dostavby
 
 - **Nastavenia dostavby** umoznuju nezavisle zapnut a nastavit cele nezaporne
