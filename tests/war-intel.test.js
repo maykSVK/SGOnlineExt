@@ -81,16 +81,16 @@ test("journal rejects malformed and unknown data rather than enabling a retry", 
   assert.throws(() => I.readState({ pending: null, reports: [{ ...request, outcome: "success" }] }), /neplatné/);
 });
 
-function archivedSpy({ owner = "mayk", target = "Jared", sent = 1400, outcome = "Zjistili jsme informace", label = "Univerzál", value = "0", imageClass = "" } = {}) {
+function archivedSpy({ owner = "mayk", target = "Jared", sent = 1400, outcome = "Zjistili jsme informace", label = "Univerzál", value = "0", imageClass = "", planet = "Planet", id = "123" } = {}) {
   const cells = values => ({ querySelectorAll: () => values.map(textContent => ({ textContent })) });
   const image = { getAttribute: () => imageClass };
   const first = { querySelectorAll: () => [{}, {}, { querySelector: () => imageClass ? image : null }] };
   const rows = [first, cells(["Družice", label]), cells([]), cells([String(sent), "Zjištěno"]), cells(["140", value])];
   const link = { getAttribute: name => name === "data-utocnik" ? owner : `?page=vesmir&hledat=${target}` };
-  const summary = { textContent: `Špionažní útok ${outcome} na planetě „Planet“` };
+  const summary = { textContent: `Špionažní útok ${outcome} na planetě „${planet}“` };
   return {
     querySelector: selector => selector === ".recon-report-target a[href]" ? link : selector === ".summary" ? summary :
-      selector === ".recon-report-meta" ? { textContent: "#123 » 16:00:01, 26.11.2026" } : null,
+      selector === ".recon-report-meta" ? { textContent: `#${id} » 16:00:01, 26.11.2026` } : null,
     querySelectorAll: () => rows
   };
 }
@@ -139,6 +139,16 @@ test("a matching archived report enriches an old finding without duplicating it"
   assert.equal(I.mergeReports(merged.reports, [incoming]).changed, false);
   assert.equal(I.mergeReports([{ ...old, value: "Iný typ", reportId: "123" }], [incoming]).reports[0].planetSprite, undefined);
 });
+test("recon imports preserve more than 300 findings and isolate report IDs by owner", () => {
+  const reports = Array.from({ length: 301 }, (_, i) => ({
+    ...request, planet: `Planet-${i}`, time: 1000 + i, reportId: String(i),
+    outcome: "success", label: "Univerzál", value: "1", losses: 0
+  }));
+  const imported = { ...reports[0], owner: "another", value: "2" };
+  const merged = I.mergeReports(reports, [imported]);
+  assert.equal(merged.reports.length, 302);
+  assert.equal(I.readState({ pending: null, reports: merged.reports }).reports.length, 302);
+});
 
 class Element {
   constructor(doc) { this.ownerDocument = doc; this.children = []; this.listeners = {}; this.value = ""; this.classList = { toggle() {} }; this.style = {}; this.attributes = {}; this.dataset = {}; }
@@ -182,7 +192,16 @@ function fixture(t, saved = new Map(), owner = "mayk") {
         if (state.failOwner) throw new Error("Offline");
         return { querySelector: () => ({ getAttribute: () => `?page=vesmir&hledat=${state.owner}` }) };
       }
-      if (params.get("akce") === "rozvedka") return { querySelectorAll: () => state.archived || [] };
+      if (params.get("akce") === "rozvedka") {
+        const page = Number(params.get("strana") || 1);
+        state.reconCalls = (state.reconCalls || 0) + 1;
+        if (state.reconFail === page) throw new Error("Recon offline");
+        const entries = state.pages?.[page] || state.archived || [];
+        const next = state.pages && page < state.pageCount
+          ? [{ querySelector: () => ({ value: "Další útoky »" }), getAttribute: () => `game.php?page=jednotky&akce=rozvedka&strana=${page + 1}` }] : [];
+        return { querySelector: selector => selector === ".contentStranky h1" ? { textContent: state.badRecon ? "Chyba" : "Rozvědka" } : null,
+          querySelectorAll: selector => selector === "a[href]" ? next : entries };
+      }
       if (params.get("akce") === "jednotky") return { querySelectorAll: () => [unit] };
       if (state.unavailable) return {
         body: { cloneNode: () => ({ querySelectorAll: () => [], textContent: "" }) },
@@ -200,7 +219,7 @@ function fixture(t, saved = new Map(), owner = "mayk") {
       doc.body = { cloneNode: () => ({ querySelectorAll: () => [], textContent: "" }) };
       return doc;
     },
-    log() {}, canEdit: () => true, navigate: async url => { state.destination = url; }, revealGame() {}
+    log() {}, canEdit: () => true, navigate: async url => { state.destination = url; }, revealGame() {}, reconDelay: async () => {}
   });
   const get = name => container.querySelector(`#sgo-intel-${name}`);
   get("attack-type").value = "1";
@@ -277,6 +296,68 @@ test("loading an existing report adds its image to a previously saved finding", 
   assert.equal(state.saved.get(I.KEY).reports[0].planetSprite, 16);
   assert.equal(get("planet-overview").children[0].children[0].style.backgroundPosition, "0 -1200px");
   assert.equal(state.posts, 0);
+});
+
+test("loading searches recon pages and displays all verified fields including unknown planet types", async t => {
+  const { api, state, get } = fixture(t);
+  state.options = ["Planet", "Other"];
+  state.pageCount = 2;
+  state.pages = {
+    1: [archivedSpy({ planet: "Planet", id: "1", sent: 1000, label: "BS", value: "500" })],
+    2: [archivedSpy({ planet: "Other", id: "2", sent: 900, label: "SDI", value: "200" }),
+      archivedSpy({ planet: "Other", id: "3", sent: 500, label: "Typ planety", value: "Asteroid", imageClass: "pln pln-80 pln-80-1" }),
+      archivedSpy({ planet: "Other", id: "4", owner: "different" })]
+  };
+  await api.initialized;
+  get("target").value = "Jared"; await api.load();
+  assert.equal(state.reconCalls, 2);
+  assert.equal(state.saved.get(I.KEY).reports.length, 3);
+  const rows = get("types").children;
+  assert.equal(rows.length, 2);
+  const planet = rows.find(row => row.children[1].children[0].textContent === "Planet");
+  assert.equal(planet.children[1].children[1].textContent, "Typ neznámy");
+  assert.match(planet.children[1].children[3].textContent, /BS: 500/);
+  const other = rows.find(row => row.children[1].children[0].textContent === "Other");
+  assert.equal(other.children[1].children[1].textContent, "Asteroid");
+  assert.match(other.children[1].children[3].textContent, /SDI: 200/);
+  assert.match(get("scan-status").textContent, /Dostupný archív bol prejdený/);
+  assert.equal(state.posts, 0);
+});
+
+test("recon batches are bounded, resumable and keep findings when next batch fails", async t => {
+  const { api, state, get } = fixture(t);
+  state.pages = { 1: [archivedSpy({ id: "1", planet: "Planet" })], 21: [archivedSpy({ id: "21", planet: "Other" })] };
+  state.pageCount = 21;
+  await api.initialized;
+  get("target").value = "Jared"; await api.load();
+  assert.equal(state.reconCalls, 20);
+  assert.equal(get("scan-more").hidden, false);
+  assert.match(get("scan-status").textContent, /Ďalšie stránky zatiaľ nie sú načítané/);
+  state.reconFail = 21;
+  await get("scan-more").listeners.click();
+  assert.match(get("status").textContent, /Recon offline/);
+  assert.equal(state.saved.get(I.KEY).reports.length, 1);
+  state.reconFail = null;
+  state.badRecon = true;
+  await get("scan-more").listeners.click();
+  assert.match(get("status").textContent, /nevrátila rozpoznanú stránku/i);
+  assert.equal(state.saved.get(I.KEY).reports.length, 1);
+  state.badRecon = false;
+  await get("scan-more").listeners.click();
+  assert.equal(state.saved.get(I.KEY).reports.length, 2);
+  assert.equal(get("scan-more").hidden, true);
+  assert.equal(get("types").children.length, 2);
+  assert.equal(state.posts, 0);
+});
+
+test("recon pagination validates origin and repeated or conflicting links", () => {
+  const base = "https://game.test/game.php?page=jednotky&akce=rozvedka";
+  const link = href => ({ querySelector: () => ({ value: "Další útoky »" }), getAttribute: () => href });
+  const doc = (...links) => ({ querySelectorAll: () => links });
+  const next = "game.php?page=jednotky&akce=rozvedka&strana=2";
+  assert.equal(I.nextReconPage(doc(link(next), link(next)), base), `${base}&strana=2`);
+  assert.throws(() => I.nextReconPage(doc(link("https://other.test/game.php?page=jednotky&akce=rozvedka&strana=2")), base), /Nerozpoznaný/);
+  assert.throws(() => I.nextReconPage(doc(link(next), link("game.php?page=jednotky&akce=rozvedka&strana=3")), base), /Nejednoznačné/);
 });
 
 test("planet overview follows selected planet and player without mixing saved findings", async t => {

@@ -101,6 +101,25 @@ test("local NN estimate uses fixed 40–60 minute interval and last valid event 
   assert.throws(() => G.readNNHistory({ entries: null }), /poškodená/);
   assert.throws(() => G.readNNHistory({ ...history, window: { start: at + 1, end: at } }), /poškodená/);
 });
+test("NN chooses valid observed, manual then mail windows and expires automatically", () => {
+  const now = Date.parse("2026-11-04T08:30:00Z");
+  const mail = { ...G.readNN("» 4. 11. 2026: 08:34:19 NN - další 09:40 - 10:00"), time: now };
+  const watched = { id: "watch", at: now - 20 * 60000, source: "watch", falseAlarm: false };
+  const manual = { id: "manual", at: now - 10 * 60000, source: "manual", falseAlarm: false };
+  const history = { entries: [watched, manual], window: { start: now + 60000, end: now + 1800000 }, source: "mail" };
+  assert.equal(G.chooseNNState(history, mail, now).view.latest.id, "watch");
+  const fake = { ...history, entries: [{ ...watched, falseAlarm: true }, manual] };
+  assert.equal(G.chooseNNState(fake, mail, now).view.manualWindow, true);
+  assert.equal(G.chooseNNState({ entries: [manual] }, mail, now).view.latest.id, "manual");
+  assert.equal(G.chooseNNState({ entries: [{ ...watched, at: now - 61 * 60000 }] }, mail, now).source, "mail");
+  assert.equal(G.chooseNNState({ entries: [], window: { start: now - 2, end: now - 1 } }, mail, now).source, "mail");
+  assert.equal(G.chooseNNState({ entries: [manual], window: { start: now - 2, end: now - 1 } }, mail, now).view.latest.id, "manual");
+  assert.equal(G.chooseNNState({ entries: [] }, mail, Date.parse("2026-11-04T09:01:00Z")).view.status, "unknown");
+  assert.equal(G.chooseNNState({ entries: [], window: { start: now - 2, end: now - 1 } }, null, now).source, "");
+  const overnight = { ...G.readNN("» 3. 11. 2026: 23:14:54 NN - ďalší 23:54 - 00:14".replace("ďalší", "další")), time: now };
+  assert.equal(G.chooseNNState({ entries: [] }, overnight, Date.parse("2026-11-03T23:10:00Z")).source, "mail");
+  assert.equal(G.chooseNNState({ entries: [] }, overnight, Date.parse("2026-11-03T23:15:00Z")).source, "");
+});
 
 test("NN time-only inputs use the selected day, preserve history dates and handle midnight", () => {
   const reference = new Date(2026, 10, 4, 12, 0).getTime();
@@ -556,12 +575,6 @@ test("NN watch ignores initial and fake offers, confirms after 3 consecutive ref
   assert.match(container.querySelector("#sgo-nn-local").textContent, /ručne nastavené okno/);
   await container.querySelector("#sgo-nn-clear-window").listeners.click();
   assert.equal(store["sgo-nn-history"].window, null);
-  container.querySelector("#sgo-nn-source").value = "mail";
-  await container.querySelector("#sgo-nn-source").listeners.change();
-  assert.equal(store["sgo-nn-history"].source, "mail");
-  assert.match(container.querySelector("#sgo-guardian-items").children[2].children[1].textContent, /^Pošta/);
-  container.querySelector("#sgo-nn-source").value = "local";
-  await container.querySelector("#sgo-nn-source").listeners.change();
   assert.match(container.querySelector("#sgo-guardian-items").children[2].children[1].textContent, /^Vlastné/);
   assert.match(container.querySelector("#sgo-nn-mail").textContent, /Pošta:/);
   assert.match(container.querySelector("#sgo-nn-local").textContent, /Vlastný odhad:/);
@@ -587,7 +600,6 @@ test("NN watch ignores initial and fake offers, confirms after 3 consecutive ref
     delayFn: () => 10000, navigate: async () => {}
   });
   await new Promise(r => setTimeout(r, 0));
-  assert.equal(secondContainer.querySelector("#sgo-nn-source").value, "local");
   assert.equal(secondContainer.querySelector("#sgo-nn-history").children.length, 1, "History survives a new mount");
   await secondContainer.querySelector("#sgo-nn-start").listeners.click();
   offers.push({ planet: "NEXT-4444-44", type: "Asteroid" });

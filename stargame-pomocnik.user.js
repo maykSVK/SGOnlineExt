@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         StarGame pomocnik
 // @namespace    https://github.com/maykSVK/SGOnlineExt
-// @version      0.6.9
+// @version      0.6.10
 // @description  StarGame helper for army, planet readiness and other game features.
 // @homepageURL  https://github.com/maykSVK/SGOnlineExt
 // @match        https://stargame-online.cz/www/game.php*
@@ -1770,6 +1770,17 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     }
     return entry;
   }
+  function chooseNNState(history, mail, now = Date.now()) {
+    const observed = localNNState({ entries: history.entries.filter(entry => entry.source === "watch") }, now);
+    if (observed && observed.status !== "unknown") return { source: "local", view: observed };
+    const manualWindow = history.window && localNNState({ entries: [], window: history.window }, now);
+    if (manualWindow && manualWindow.status !== "unknown") return { source: "local", view: manualWindow };
+    const manual = localNNState({ entries: history.entries.filter(entry => entry.source === "manual") }, now);
+    if (manual && manual.status !== "unknown") return { source: "local", view: manual };
+    const mailed = displayState("nn", mail, now);
+    if (mail?.date && mail.start && mail.end && mailed.status !== "unknown") return { source: "mail", view: mailed };
+    return { source: "", view: { status: "unknown", text: "Neznáme · nevieme kedy bude NN" } };
+  }
   function mount(container, { getDocument, log, canEdit, storage, rankingContainer, syncHistory = L.sync,
       navigate = url => location.assign(url), revealGame = () => {}, delayFn = nnWatchDelay }) {
     container.innerHTML = `<div class="sgo-watch-heading"><strong>Prehľad</strong><button type="button" id="sgo-guardian-refresh">Aktualizovať</button></div>
@@ -1790,13 +1801,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
             <p id="sgo-nn-mail"></p>
             <p id="sgo-nn-local"></p>
             <p class="sgo-nn-help">Ďalšie okno je 40–60 minút po platnom NN; čas zistenia môže byť nepresný.</p>
-            <label class="sgo-nn-source">Na hlavnom riadku zobraziť
-              <select id="sgo-nn-source">
-                <option value="auto">Automaticky: vlastné, inak pošta</option>
-                <option value="local">Vlastné zistenie alebo okno</option>
-                <option value="mail">Hlásenie z pošty</option>
-              </select>
-            </label>
+            <p class="sgo-nn-help">Prednosť má platné vlastné zistenie, potom vlastné okno a napokon aktuálna pošta.</p>
           </section>
           <section class="sgo-nn-card" aria-label="Vlastné okno">
             <h4>Vlastné okno</h4>
@@ -1848,6 +1853,15 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     let nnSaving = false;
     let restored = false;
     let nnTimer = null;
+    let nnRow = null;
+    function updateNNRow() {
+      if (!nnRow) return;
+      const { source, view } = chooseNNState(nnHistory, state.nn);
+      nnRow.dataset.status = view.status;
+      nnRow.children[1].textContent = `${source ? (source === "local" ? "Vlastné · " : "Pošta · ") : ""}${view.text}`;
+      const windowDates = view.start != null ? ` · ${new Date(view.start).toLocaleString("sk-SK", { timeZone: "Europe/Prague" })} – ${new Date(view.end).toLocaleString("sk-SK", { timeZone: "Europe/Prague" })} (čas hry)` : "";
+      nnRow.title = `${view.text}${windowDates}`;
+    }
     function readNNWatch() {
       if (typeof sessionStorage === "undefined") return null;
       try { return JSON.parse(sessionStorage.getItem(NN_WATCH_KEY) || "null"); } catch { return null; }
@@ -1860,18 +1874,17 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     function render() {
       $("#sgo-guardian-items").replaceChildren();
       for (const [key, title] of [["bonus", "Denný bonus"], ["casino", "Herňa"], ["nn", "NN"], ["vala", "Vala"], ["odyssean", "Odyssean"], ["runner", "Runner"]]) {
-        const local = key === "nn" ? localNNState(nnHistory) : null;
-        const useLocal = key === "nn" && (nnHistory.source === "local" || (nnHistory.source !== "mail" && local));
-        const view = useLocal ? (local || { status: "unknown", text: "Chýba vlastné NN" }) : displayState(key, state[key]);
+        const view = displayState(key, state[key]);
         const row = document.createElement("a");
         row.className = "sgo-watch-row"; row.href = key === "nn" ? nnDestination : routes[key]; row.dataset.status = view.status; row.dataset.key = key;
         const label = document.createElement("strong"); label.textContent = title;
-        const detail = document.createElement("span"); detail.className = "sgo-watch-detail"; detail.textContent = `${key === "nn" ? (useLocal ? "Vlastné · " : "Pošta · ") : ""}${view.text}`;
-        const stampTime = useLocal ? view.latest?.at : state[key]?.time;
+        const detail = document.createElement("span"); detail.className = "sgo-watch-detail"; detail.textContent = view.text;
+        const stampTime = state[key]?.time;
         const stamp = stampTime ? new Date(stampTime).toLocaleString("sk-SK") : "Zatiaľ nekontrolované";
         const windowDates = view.start != null ? ` · ${new Date(view.start).toLocaleString("sk-SK", { timeZone: "Europe/Prague" })} – ${new Date(view.end).toLocaleString("sk-SK", { timeZone: "Europe/Prague" })} (čas hry)` : "";
         row.title = `${view.latest || view.manualWindow ? "Vlastný odhad · " : ""}${view.text}${windowDates} · ${stamp}${!view.latest && !view.manualWindow && state[key]?.error ? ` · ${state[key].error}` : ""}`;
         row.append(label, detail);
+        if (key === "nn") { nnRow = row; updateNNRow(); }
         if (key === "casino" && casinoActions) row.append(casinoActions);
         if (key === "nn" && nnActions) row.append(nnActions);
         $("#sgo-guardian-items").append(row);
@@ -1962,7 +1975,6 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         history = L.merge(await storage.get("sgo-lottery-history") || []);
         config = await storage.get("sgo-gist-config") || {};
         nnHistory = readNNHistory(await storage.get(NN_HISTORY_KEY));
-        $("#sgo-nn-source").value = nnHistory.source || "auto";
         $("#sgo-nn-window-start").value = nnHistory.window ? localInputTime(nnHistory.window.start) : "";
         $("#sgo-nn-window-end").value = nnHistory.window ? localInputTime(nnHistory.window.end) : "";
         if (nnHistory.window) {
@@ -1980,6 +1992,8 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     }
     render();
     const ready = restore();
+    const nnClock = setInterval(updateNNRow, 10000);
+    nnClock.unref?.();
     function parseNNTime(value, reference = Date.now(), offset = 0) {
       const time = timeOnDay(value, reference, offset);
       return time !== null && time <= Date.now() ? time : null;
@@ -2009,17 +2023,6 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         log(`NN: ${error.message}`, "error");
       }
     }
-    $("#sgo-nn-source").addEventListener("change", async () => {
-      try {
-        await ready;
-        if (!restored) throw new Error("Evidenciu NN sa nepodarilo načítať.");
-        await saveNNHistory({ ...nnHistory, source: $("#sgo-nn-source").value }, "Zdroj riadka NN uložený.");
-      } catch (error) {
-        $("#sgo-nn-source").value = nnHistory.source || "auto";
-        $("#sgo-guardian-status").textContent = `NN: ${error.message}`;
-        log(`NN: ${error.message}`, "error");
-      }
-    });
     $("#sgo-nn-add").addEventListener("click", async () => {
       try {
         await ready;
@@ -2303,7 +2306,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
   }
   const api = {
     pageText, readBonus, readCasino, readNN, readRanking, readTarget, readRunner,
-    isPlanetMarket, readMarketOffers, localNNState, readNNHistory, timeOnDay, manualNNWindow, nnWatchDelay, showNNAlert, displayState, mount
+    isPlanetMarket, readMarketOffers, localNNState, chooseNNState, readNNHistory, timeOnDay, manualNNWindow, nnWatchDelay, showNNAlert, displayState, mount
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SGOGuardian = api;
@@ -3282,6 +3285,8 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
   const ATTACK_DRAFT_KEY = "sgo-war-attack-draft";
   const ATTACK_TYPES = ["1", "2", "3", "4", "5", "6", "8"];
   const ATTACK_DRAFT_HASH = "#sgo-war-attack";
+  const RECON_BATCH_SIZE = 20;
+  const MAX_REPORTS = 10000;
   const FIELDS = [
     ["people", "Ľudia", 100], ["cities", "Mestá", 300], ["type", "Typ planéty", 500],
     ["barracks", "Kasárne", 600], ["factories", "Výrobne", 700], ["labs", "Laboratóriá", 800],
@@ -3303,7 +3308,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
 
   function readState(value) {
     if (value == null) return { pending: null, reports: [] };
-    if (!value || !Array.isArray(value.reports) || value.reports.length > 300 ||
+    if (!value || !Array.isArray(value.reports) || value.reports.length > MAX_REPORTS ||
       !(value.pending === null || (value.pending && ["owner", "target", "planet", "field"].every(k => typeof value.pending[k] === "string" && value.pending[k]) &&
         fieldFor(value.pending.field) && Number.isFinite(value.pending.time))) ||
       !value.reports.every(r => r && ["owner", "target", "planet", "field", "outcome", "label", "value"].every(k => typeof r[k] === "string") &&
@@ -3464,7 +3469,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     const reports = saved.map(report => ({ ...report }));
     let changed = false;
     for (const item of imported) {
-      const existing = reports.find(report => report.reportId === item.reportId ||
+      const existing = reports.find(report => (report.owner === item.owner && report.reportId && report.reportId === item.reportId) ||
         (report.owner === item.owner && report.target === item.target && report.planet === item.planet &&
           report.field === item.field && report.value === item.value && Math.abs(report.time - item.time) < 60000));
       if (!existing) { reports.push(item); changed = true; }
@@ -3474,7 +3479,8 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         existing.planetSprite = item.planetSprite; changed = true;
       }
     }
-    return { reports: reports.sort((a, b) => a.time - b.time).slice(-300), changed };
+    if (reports.length > MAX_REPORTS) throw new Error(`Denník zistení prekročil limit ${MAX_REPORTS}; nové reporty sa neuložili.`);
+    return { reports: reports.sort((a, b) => a.time - b.time), changed };
   }
 
   function knownPlanetTypes(reports, owner, target) {
@@ -3485,6 +3491,33 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       if (!previous || report.time > previous.time) latest.set(report.planet, report);
     }
     return [...latest.values()].sort((a, b) => a.planet.localeCompare(b.planet, "sk"));
+  }
+  function knownPlanets(reports, owner, target) {
+    const planets = new Map();
+    for (const report of reports) {
+      if (report.owner !== owner || report.target !== target || report.outcome !== "success") continue;
+      if (!planets.has(report.planet)) planets.set(report.planet, new Map());
+      const fields = planets.get(report.planet);
+      if (!fields.has(report.field) || fields.get(report.field).time < report.time) fields.set(report.field, report);
+    }
+    return [...planets].map(([planet, fields]) => ({ planet, fields }))
+      .sort((a, b) => a.planet.localeCompare(b.planet, "sk"));
+  }
+  function nextReconPage(doc, address) {
+    const links = [...doc.querySelectorAll("a[href]")].filter(link =>
+      /^Další útoky\s*»$/i.test(clean(link.querySelector('input[type="button"]')?.value)));
+    if (!links.length) return null;
+    const urls = [...new Set(links.map(link => new URL(link.getAttribute("href"), address).href))];
+    if (urls.length !== 1) throw new Error("Nejednoznačné stránkovanie Rozviedky.");
+    const next = new URL(urls[0]);
+    const current = new URL(address);
+    if (next.origin !== current.origin || next.pathname !== current.pathname ||
+      next.searchParams.get("page") !== "jednotky" || next.searchParams.get("akce") !== "rozvedka" ||
+      !/^[1-9]\d*$/.test(next.searchParams.get("strana") || "") ||
+      [...next.searchParams.keys()].some(key => !["page", "akce", "strana"].includes(key))) {
+      throw new Error("Nerozpoznaný odkaz na ďalšiu stránku Rozviedky.");
+    }
+    return next.href;
   }
 
   function readUnits(doc) {
@@ -3506,7 +3539,8 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       }).slice(0, 4);
   }
 
-  function mount(container, { getDocument, postDocument, storage, log, canEdit, navigate, revealGame }) {
+  function mount(container, { getDocument, postDocument, storage, log, canEdit, navigate, revealGame,
+      reconDelay = () => new Promise(resolve => setTimeout(resolve, 750)) }) {
     container.innerHTML = `<div class="sgo-war-intel">
       <div class="sgo-feature-heading"><span class="sgo-eyebrow">VOJNOVÝ PREHĽAD</span><h3>Útočný prieskum</h3>
         <p class="sgo-hint">Vyber hráča, planétu a informáciu. Jedno kliknutie odošle jednu špionáž; sondy môžu padnúť.</p></div>
@@ -3530,13 +3564,15 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           <button type="button" id="sgo-intel-prepare-planet">Pripraviť útok na planétu</button>
           <p class="sgo-note">Otvorí formulár s vybranou planétou. Jednotky a odoslanie sú na tebe.</p>
         </div>
-        <p class="sgo-note">Vlastné špionáže z aktuálnej stránky Rozviedky a odoslania z doplnku. Staré údaje môžu byť neaktuálne; neznáme nie je nula.</p><div id="sgo-intel-findings"></div></section>
-      <section class="sgo-war-card sgo-war-card-types"><strong>Zistené typy planét</strong>
-        <p class="sgo-note">Posledné uložené vlastné zistenie pre každú planétu vybraného hráča. Údaje sú historické; pri načítaní sa doplnia vlastné reporty z aktuálnej stránky Rozviedky.</p>
+        <p class="sgo-note">Vlastné špionáže z načítaných stránok Rozviedky a odoslania z doplnku. Staré údaje môžu byť neaktuálne; neznáme nie je nula.</p><div id="sgo-intel-findings"></div></section>
+      <section class="sgo-war-card sgo-war-card-types"><strong>Preskúmané planéty</strong>
+        <p class="sgo-note">Posledné vlastné úspešné zistenia ku každej planéte. Údaje môžu byť neaktuálne, neznáme neznamená nulu.</p>
+        <p class="sgo-note" id="sgo-intel-scan-status"></p>
+        <button type="button" id="sgo-intel-scan-more" hidden>Načítať ďalšie stránky Rozviedky</button>
         <div id="sgo-intel-types"></div>
       </section>
       <section class="sgo-war-card"><strong>Moje jednotky</strong><p class="sgo-note">Hodnoty zo stránky Jednotky. Nejde o potvrdený výpočet výsledku boja.</p><div id="sgo-intel-units"></div></section>
-      <section class="sgo-war-card"><strong>Posledné reporty s hráčom</strong><p class="sgo-note">Len reporty z aktuálnej stránky Rozviedky, v oboch smeroch; ??? je neznáma hodnota.</p><div id="sgo-intel-reports"></div></section>
+      <section class="sgo-war-card"><strong>Posledné reporty s hráčom</strong><p class="sgo-note">Najviac 20 reportov z počiatočných načítaných stránok Rozviedky, v oboch smeroch; ??? je neznáma hodnota.</p><div id="sgo-intel-reports"></div></section>
       <p class="sgo-note">Zatiaľ nevypočítavame potrebný počet jednotiek: bonusy súpera a presný bojový vzorec nie sú potvrdené.</p>
     </div>`;
     const $ = selector => container.querySelector(selector);
@@ -3545,6 +3581,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     const reconUrl = () => url({ page: "jednotky", akce: "rozvedka" });
     let owner = "", target = "", planets = [], state = { pending: null, reports: [] }, busy = false, ready = false;
     let recent = [], units = [], snapshot = null, snapshotWrites = Promise.resolve();
+    let reconNext = null, reconVisited = new Set(), reconPages = 0;
     let spyResult = null;
     const select = $("#sgo-intel-field");
     for (const [id, label, count] of FIELDS) {
@@ -3646,33 +3683,40 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         content.append(title, date); line.append(content); findings.append(line);
       }
       const types = $("#sgo-intel-types"); types.replaceChildren();
-      const known = owner && target ? knownPlanetTypes(state.reports, owner, target) : [];
+      const known = owner && target ? knownPlanets(state.reports, owner, target) : [];
       if (!known.length) {
         const note = container.ownerDocument.createElement("p"); note.className = "sgo-note";
-        note.textContent = target ? "Pre tohto hráča zatiaľ nemáme uložené typy planét." : "Najprv načítaj hráča.";
+        note.textContent = target ? "Pre tohto hráča zatiaľ nemáme uložené zistenia o planétach." : "Najprv načítaj hráča.";
         types.append(note);
       }
-      for (const report of known) {
+      for (const item of known) {
+        const typeReport = item.fields.get("type");
         const row = container.ownerDocument.createElement("div"); row.className = "sgo-intel-type-row";
         const image = container.ownerDocument.createElement("span");
-        if (validPlanetSprite(report.planetSprite)) {
+        if (validPlanetSprite(typeReport?.planetSprite)) {
           image.className = "sgo-intel-type-image";
-          image.style.backgroundPosition = `0 -${(report.planetSprite - 1) * 40}px`;
-          image.setAttribute("role", "img"); image.setAttribute("aria-label", `Typ planéty: ${report.value}`);
+          image.style.backgroundPosition = `0 -${(typeReport.planetSprite - 1) * 40}px`;
+          image.setAttribute("role", "img"); image.setAttribute("aria-label", `Typ planéty: ${typeReport.value}`);
         } else {
           image.className = "sgo-intel-type-placeholder"; image.textContent = "?"; image.setAttribute("aria-hidden", "true");
         }
         const text = container.ownerDocument.createElement("div"); text.className = "sgo-intel-type-details";
-        const name = container.ownerDocument.createElement("strong"); name.textContent = report.planet;
-        const type = container.ownerDocument.createElement("span"); type.textContent = report.value;
-        const date = container.ownerDocument.createElement("small"); date.textContent = `Zistené: ${new Date(report.time).toLocaleString("sk-SK")}`;
+        const name = container.ownerDocument.createElement("strong"); name.textContent = item.planet;
+        const type = container.ownerDocument.createElement("span"); type.textContent = typeReport?.value || "Typ neznámy";
+        const date = container.ownerDocument.createElement("small"); date.textContent = typeReport ? `Zistené: ${new Date(typeReport.time).toLocaleString("sk-SK")}` : "";
         text.append(name, type, date); row.append(image, text);
-        if (planets.some(item => item.value === report.planet)) {
+        for (const report of item.fields.values()) {
+          if (report.field === "type") continue;
+          const finding = container.ownerDocument.createElement("small");
+          finding.textContent = `${fieldFor(report.field)[1]}: ${report.value} · ${new Date(report.time).toLocaleString("sk-SK")}`;
+          text.append(finding);
+        }
+        if (planets.some(planet => planet.value === item.planet)) {
           const button = container.ownerDocument.createElement("button"); button.type = "button";
-          button.textContent = "Vybrať"; button.disabled = busy; button.setAttribute("aria-label", `Vybrať planétu ${report.planet}`);
+          button.textContent = "Vybrať"; button.disabled = busy; button.setAttribute("aria-label", `Vybrať planétu ${item.planet}`);
           button.addEventListener("click", () => {
             if (busy) return;
-            $("#sgo-intel-planet").value = report.planet;
+            $("#sgo-intel-planet").value = item.planet;
             saveSelection(); render();
             $("#sgo-intel-planet-overview").scrollIntoView({ behavior: "smooth", block: "nearest" });
           });
@@ -3695,7 +3739,34 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         const detail = container.ownerDocument.createElement("small"); detail.textContent = report.rows.join(" · ");
         item.append(heading, result, detail); list.append(item);
       }
-      if (!recent.length) { const item = container.ownerDocument.createElement("p"); item.className = "sgo-note"; item.textContent = "Na aktuálnej stránke Rozviedky nie sú reporty pre tohto hráča."; list.append(item); }
+      if (!recent.length) { const item = container.ownerDocument.createElement("p"); item.className = "sgo-note"; item.textContent = "V počiatočných načítaných stránkach Rozviedky nie sú reporty pre tohto hráča."; list.append(item); }
+      $("#sgo-intel-scan-more").hidden = !reconNext;
+      $("#sgo-intel-scan-more").disabled = busy || !ready;
+      $("#sgo-intel-scan-status").textContent = reconPages
+        ? `Prejdené stránky Rozviedky: ${reconPages}. ${reconNext ? "Ďalšie stránky zatiaľ nie sú načítané." : "Dostupný archív bol prejdený."} Žurnál má limit ${MAX_REPORTS} zistení.`
+        : "Po načítaní hráča sa prehľadajú stránky Rozviedky.";
+    }
+    async function scanRecon(start, visited, currentOwner, name) {
+      let next = start;
+      const seen = new Set(visited), imported = [], foundRecent = [];
+      let pages = 0;
+      while (next && pages < RECON_BATCH_SIZE) {
+        if (pages) await reconDelay();
+        if (!canEdit()) throw new Error("Začala iná operácia; prehľadávanie Rozviedky bolo zastavené.");
+        if (seen.has(next)) throw new Error("Stránkovanie Rozviedky sa opakuje.");
+        const address = next;
+        const doc = await getDocument(address);
+        if (C.normalize(clean(doc.querySelector(".contentStranky h1")?.textContent)) !== "rozvedka") {
+          throw new Error("Hra nevrátila rozpoznanú stránku Rozviedky.");
+        }
+        seen.add(address); pages++;
+        status(`Prehľadávam Rozviedku · stránka ${seen.size}…`);
+        imported.push(...readSpyReports(doc, currentOwner, name));
+        if (foundRecent.length < 20) foundRecent.push(...readRecent(doc, name).slice(0, 20 - foundRecent.length));
+        next = nextReconPage(doc, address);
+      }
+      if (next && seen.has(next)) throw new Error("Stránkovanie Rozviedky sa opakuje.");
+      return { next, seen, pages, imported, recent: foundRecent };
     }
     async function load() {
       if (busy) return;
@@ -3710,12 +3781,12 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         const doc = await getDocument(spyUrl(name));
         const entry = C.attackPage(doc, "7", spyUrl(name), name);
         if (entry.available && entry.target !== name) throw new Error("Hra nepotvrdila vybraného hráča.");
-        const reportDoc = await getDocument(reconUrl());
+        const scan = await scanRecon(reconUrl(), new Set(), currentOwner, name);
         const unitDoc = await getDocument(url({ page: "jednotky", akce: "jednotky" }));
         const nextUnits = readUnits(unitDoc);
         if (!nextUnits.length) throw new Error("Nepodarilo sa prečítať vlastné jednotky.");
         let saved;
-        const imported = readSpyReports(reportDoc, currentOwner, name);
+        const imported = scan.imported;
         await W.withRenameLock(async () => {
           saved = readState(await storage.get(KEY));
           const merged = mergeReports(saved.reports, imported);
@@ -3730,12 +3801,13 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           owner: currentOwner, target: name, planets: nextPlanets,
           planet: nextPlanets.some(item => item.value === previous?.planet) ? previous.planet : nextPlanets[0]?.value || "",
           field: select.value, attackType: $("#sgo-intel-attack-type").value,
-          recent: readRecent(reportDoc, name), units: nextUnits, time: Date.now(),
+          recent: scan.recent, units: nextUnits, time: Date.now(),
           planetsTime: entry.planets.length ? Date.now() : previous?.planetsTime || Date.now()
         };
         await snapshotWrites;
         await storage.set(SNAPSHOT_KEY, next);
         snapshot = next; owner = currentOwner; target = name; planets = next.planets; state = saved;
+        reconNext = scan.next; reconVisited = scan.seen; reconPages = scan.pages;
         recent = next.recent; units = next.units;
         populatePlanets(next.planet);
         status(entry.available
@@ -3757,6 +3829,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           const saved = readState(await storage.get(KEY));
           state = saved;
           if (state.pending) throw new Error("Predchádzajúca špionáž má neistý výsledok; skontroluj Rozviedku.");
+          if (state.reports.length >= MAX_REPORTS) throw new Error(`Denník zistení je plný (${MAX_REPORTS}); špionáž nebola odoslaná.`);
           const actualOwner = W.readOwner(await getDocument(url({ page: "prehled" })));
           if (actualOwner !== owner) throw new Error("Prihlásený hráč sa zmenil; načítaj cieľ znova.");
           const address = spyUrl(request.target);
@@ -3776,7 +3849,8 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
             throw new Error(responseStatus.message);
           }
           const report = readResult(response, request);
-          const done = { pending: null, reports: [...state.reports, report].slice(-300) };
+          if (state.reports.length >= MAX_REPORTS) throw new Error(`Denník zistení je plný (${MAX_REPORTS}); skontroluj výsledok v Rozviedke.`);
+          const done = { pending: null, reports: [...state.reports, report] };
           await storage.set(KEY, done);
           state = done;
           spyResult = report;
@@ -3810,6 +3884,27 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       finally { busy = false; render(); }
     }
     $("#sgo-intel-load").addEventListener("click", load);
+    $("#sgo-intel-scan-more").addEventListener("click", async () => {
+      if (busy || !ready || !reconNext || !target) return;
+      if (!canEdit()) { status("Najprv počkaj na dokončenie prebiehajúcej operácie.", true); return; }
+      busy = true; render(); status("Prehľadávam ďalšie stránky Rozviedky…");
+      try {
+        if (W.readOwner(await getDocument(url({ page: "prehled" }))) !== owner) throw new Error("Prihlásený hráč sa zmenil; načítaj cieľ znova.");
+        const scan = await scanRecon(reconNext, reconVisited, owner, target);
+        await W.withRenameLock(async () => {
+          const saved = readState(await storage.get(KEY));
+          const merged = mergeReports(saved.reports, scan.imported);
+          if (merged.changed) await storage.set(KEY, { ...saved, reports: merged.reports });
+          state = { ...saved, reports: merged.reports };
+        });
+        reconNext = scan.next; reconVisited = scan.seen; reconPages += scan.pages;
+        status(`Prehľadaných ${reconPages} stránok Rozviedky.${reconNext ? " Ďalšie stránky môžeš načítať tlačidlom." : " Dostupný archív je prejdený."}`);
+        log(`Vojnový prieskum: prehľadaných ${reconPages} stránok Rozviedky pre ${target}.`);
+      } catch (error) {
+        status(`Rozviedku sa nepodarilo dočítať: ${error.message}`, true);
+        log(`Vojnový prieskum: ${error.message}`, "error");
+      } finally { busy = false; render(); }
+    });
     $("#sgo-intel-send").addEventListener("click", send);
     $("#sgo-intel-clear").addEventListener("click", clearPending);
     $("#sgo-intel-recon").addEventListener("click", async () => {
@@ -3838,7 +3933,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     });
     $("#sgo-intel-target").addEventListener("input", () => {
       if (clean($("#sgo-intel-target").value) !== target) {
-        target = ""; planets = []; recent = [];
+        target = ""; planets = []; recent = []; reconNext = null; reconVisited = new Set(); reconPages = 0;
         $("#sgo-intel-planet").replaceChildren();
         status("Zadaj presné meno hráča a načítaj jeho planéty.");
       }
@@ -3903,7 +3998,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     })();
     return { load, send, initialized, draftReady, flush: () => snapshotWrites, get isWorking() { return busy; } };
   }
-  const api = { KEY, SNAPSHOT_KEY, ATTACK_DRAFT_KEY, FIELDS, readState, readSnapshot, applyAttackDraft, spyForm, readResult, readRecent, readSpyReports, readUnits, mergeReports, knownPlanetTypes, mount };
+  const api = { KEY, SNAPSHOT_KEY, ATTACK_DRAFT_KEY, FIELDS, readState, readSnapshot, applyAttackDraft, spyForm, readResult, readRecent, readSpyReports, readUnits, mergeReports, knownPlanetTypes, knownPlanets, nextReconPage, mount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SGOWarIntel = api;
 })(globalThis);

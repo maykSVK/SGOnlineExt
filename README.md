@@ -62,8 +62,8 @@ postup bez automatickeho opakovania. Chyba historie nezmeni rozpoznany stav
 stavky a nepreskoci NN. Zachovana lokalna historia sa moze stale synchronizovat.
 Udaje bonusu z ineho dna, stavky starsie ako sest hodin a stavy Valy/Odysseana
 starsie ako hodinu su oznacene ako
-nezname; nejde o zivy stav. Vek a okno NN sa prehodnotia lokalne pri zobrazeni
-prehladu, nie casovacom ani dalsou poziadavkou.
+nezname; nejde o zivy stav. Okno NN sa prehodnocuje lokalne kazdych 10 sekund
+bez dalsich hernych poziadaviek.
 Bonus netoci a stavky nepodava. Pri nule zostavajucich pokusov oznaci denny
 bonus zelenym stavom Dnesne pokusy vyuzite; pri zostavajucich pokusoch
 upozorni na akciu. Ak pocet nevie precitat, zostava stav neznamy.
@@ -87,16 +87,16 @@ od posledneho platneho vlastneho zaznamu; cas zistenia moze byt nepresny.
 Starsie nastavene intervaly sa ignoruju. Cas NN mozno zadat
 rucne alebo upravit, zaznam oznacit za falosny, obnovit alebo vymazat; falosne
 zaznamy sa do odhadu nezapocitavaju. Vlastne ocakavane okno mozno nastavit aj
-priamo; ma prednost pred vypoctom zo zaznamov az do jeho rucneho zrusenia,
-aj ked uz uplynulo. Evidencia sa uklada lokalne, neposiela
+priamo. Na hlavnom riadku ma prednost neuplynute okno z vlastneho sledovania,
+potom neuplynute rucne okno alebo zaznam a napokon neuplynute hlasenie z posty.
+Ak vsetky uplynuli, stav je neznamy; starsie nastavenie zdroja sa ignoruje.
+Evidencia sa uklada lokalne, neposiela
 postu a nesynchronizuje sa s inymi zariadeniami. Rucne sa zadava iba cas:
 novy zaznam a zaciatok vlastneho okna patria dnesku, mozno zvolit aj vcera.
 Koniec okna skor ako zaciatok znamena nasledujuci den. Uprava stareho zaznamu
 zachova jeho povodny den. Datum zostava v historii a presne datumy okna v
 popise pri prejdeni mysou. Zadany cas pouziva casove pasmo prehliadaca,
-odhadovane okno cas hry Europe/Prague. Na riadku NN ma
-predvolene vlastny odhad prednost, no zdroj mozno prepnut na postu alebo
-vlastne udaje; postu aj jej povodne okno vidno stale v evidencii.
+odhadovane okno cas hry Europe/Prague. Postu aj vlastne odhady vidno v evidencii.
 Aktualizacia je blokovana pocas utokov.
 Ak uz v Herni nie su k dispozicii ziadne pokusy (stav `Treba vsadit`), priamo vedla riadka Herne sa zobrazi
 tlacidlo **Stavit** a volba **Cisto nahodne**. Kliknutie na
@@ -117,27 +117,31 @@ addon neobchadza a neuspesny utok automaticky neopakuje.
 Vysledok odoslanej spionaze sa zvyrazni priamo pod tlacidlom: uspech zelenou,
 neuspech cervenou, spolu so stratami sond.
 
-Zistenia z vlastnych spionazi na aktualnej stranke Rozviedky a z novych utokov
+Zistenia z vlastnych spionazi na nacitanych strankach Rozviedky a z novych utokov
 cez addon sa ukladaju lokalne spolu s hracom, planetou a casom. Stare hodnoty
 mozu byt neaktualne; neznama hodnota nie je nula. Pri neistom vysledku sa
 dalsie odoslanie zablokuje az do rucnej kontroly Rozviedky a potvrdenia.
 Ak bol vysledok uspesny, po kontrole nacitaj hraca znova: doplnok vie importovat
-zistenie z aktualnej stranky Rozviedky bez opakovania utoku. Nasledne potvrdenim
+zistenie z nacitanych stranok Rozviedky bez opakovania utoku. Nasledne potvrdenim
 **Skontroloval som vysledok** uvolnis blokovany dennik.
 Pri zisteni typu planety sa z herneho reportu uklada aj obrazok typu, ak je
 dostupny; v karte zisteni sa zobrazi spolu s nazvom vybranej planety a menom
 hraca aj po navigacii. Kym typ alebo obrazok nie je znamy, karta to oznaci.
 Starsie zistenia bez obrazka ho mozu
-doplnit pri nacitani hraca, ak je povodny report este na aktualnej stranke
+doplnit pri nacitani hraca, ak je povodny report na nacitanej stranke
 Rozviedky. Bez dostupneho obrazka zostava zobrazeny iba text.
-Karta **Zistene typy planet** zobrazuje pre vybraneho hraca posledne ulozene
-vlastne zistenie kazdej planety s casom a dostupnym obrazkom. Vybrat mozno
+Karta **Preskumane planety** zobrazuje pre vybraneho hraca posledne ulozene
+vlastne zistenia kazdej planety s casom a dostupnym obrazkom, aj ked typ nie je znamy. Vybrat mozno
 planetu z aktualne nacitaneho zoznamu; ostatne zostavaju oznacene ako historicke.
-Pri nacitani hraca sa importuju overene vlastne uspesne spionaze z aktualnej
-stranky Rozviedky, nie automaticky vsetky starsie stranky ani utoky spoluhracov.
+Pri nacitani hraca sa automaticky prehlada najviac 20 stranok Rozviedky
+(s odstupom 750 ms) a importuju sa overene vlastne uspesne spionaze.
+Ak su dalsie stranky, prehlad ich oznaci a mozes nacitat dalsich 20 tlacidlom.
+Po navigacii zostanu zistenia ulozene, no pre dalsie stranky treba hraca znovu
+nacitat. Dennik ma limit 10 000 zisteni; pri jeho prekroceni sa import zastavi
+bez prepisania starsich zisteni. Neimportuju sa utoky spoluhracov.
 Viditelnost a format reportov spoluhracov neboli overene.
 Prehlad ukazuje aj aktualne vlastne jednotky a posledne reporty s vybranym
-hracom v oboch smeroch (len aktualna stranka Rozviedky). Nedava vypocet
+hracom v oboch smeroch (najviac 20 reportov z pociatocnych stranok). Nedava vypocet
 zaruceneho uspechu: presny vzorec a bonusy supera nie su potvrdene.
 Posledny nacitany hrac, zoznam planet, zvolena planeta a typy, jednotky a
 reporty sa ukladaju lokalne a po navigacii obnovia pre ten isty prihlaseny
