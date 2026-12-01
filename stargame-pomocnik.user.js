@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         StarGame pomocnik
 // @namespace    https://github.com/maykSVK/SGOnlineExt
-// @version      0.7.5
+// @version      0.7.6
 // @description  StarGame helper for army, planet readiness and other game features.
 // @homepageURL  https://github.com/maykSVK/SGOnlineExt
 // @match        https://stargame-online.cz/www/game.php*
@@ -4469,37 +4469,46 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       log("Načítavam dostupné misie.");
       const missions = missionList(await getDocument(gameUrl("mise")));
       log(`Nájdených ${missions.length} misií; planéty majú prednosť.`);
-      const sent = new Set();
-      for (const [index, mission] of missions.entries()) {
-        if (sent.size === available.size) break;
-        $("#sgo-missions-progress-count").textContent = `Vyslané tímy: ${sent.size} / ${available.size} · misia ${index + 1} / ${missions.length}`;
-        await pause();
-        log(`Kontrolujem ${mission.name}${mission.planet ? " · možná planéta" : ""}${mission.price ? ` · cena ${mission.price}` : ""}.`);
-        let doc = await getDocument(gameUrl("mise_detail", { id: mission.id }));
-        if (!doc.querySelector("#btnOdeslat")) { log(`${mission.name}: vyslanie nie je dostupné, preskakujem.`); continue; }
-        let teams = missionTeams(doc, mission.id);
-        if (!teams.some(team => available.has(team.id) && team.available && !sent.has(team.id))) log(`${mission.name}: žiadny ďalší dostupný tím.`);
-        for (const team of teams.filter(t => available.has(t.id) && t.available && t.score <= 100)) log(`${mission.name}: ${team.name} má ${team.score} %, nevysielam.`);
-        while (!stopped) {
-          const team = teams.find(t => available.has(t.id) && t.available && t.score > 100 && !sent.has(t.id));
-          if (!team) break;
+      const details = new Map();
+      let sent = 0;
+      for (const [teamIndex, teamId] of [...available].entries()) {
+        let dispatched = false;
+        for (const [index, mission] of missions.entries()) {
+          $("#sgo-missions-progress-count").textContent = `Vyslané tímy: ${sent} / ${available.size} · tím ${teamIndex + 1} / ${available.size} · misia ${index + 1} / ${missions.length}`;
+          if (!details.has(mission.id)) {
+            await pause();
+            log(`Kontrolujem ${mission.name}${mission.planet ? " · možná planéta" : ""}${mission.price ? ` · cena ${mission.price}` : ""}.`);
+            const doc = await getDocument(gameUrl("mise_detail", { id: mission.id }));
+            const enabled = Boolean(doc.querySelector("#btnOdeslat"));
+            const teams = enabled ? missionTeams(doc, mission.id) : [];
+            if (!enabled) log(`${mission.name}: vyslanie nie je dostupné, preskakujem.`);
+            details.set(mission.id, { doc, teams, enabled });
+          }
+          const { doc, teams, enabled } = details.get(mission.id);
+          if (!enabled) continue;
+          const team = teams.find(item => item.id === teamId);
+          if (!team || !team.available) {
+            log(`${mission.name}: tím ${teamId} nie je dostupný.`);
+            continue;
+          }
+          if (team.score <= 100) {
+            log(`${mission.name}: ${team.name} má ${team.score} %, nevysielam.`);
+            continue;
+          }
           const tactic = chooseTactic(mission.category, team.score);
           if (!doc.querySelector(`.sg-taktika[data-taktika="${tactic.value}"]`)) throw new Error(`${mission.name}: taktika ${tactic.label} nie je v detaile dostupná.`);
           await pause();
           if (await action("odeslat_na_misi.php", { tym_id: team.id, mise_id: mission.id, taktika: tactic.value }, `${team.name} → ${mission.name} (${team.score} %) · taktika ${tactic.label}${mission.planet ? " · planéta" : ""}${mission.price ? ` · cena ${mission.price}` : ""}`)) {
-            sent.add(team.id);
-            $("#sgo-missions-progress-count").textContent = `Vyslané tímy: ${sent.size} / ${available.size} · misia ${index + 1} / ${missions.length}`;
+            sent++;
+            dispatched = true;
+            break;
           }
-          else break;
-          if (sent.size === available.size) break;
-          await pause();
-          doc = await getDocument(gameUrl("mise_detail", { id: mission.id }));
-          if (!doc.querySelector("#btnOdeslat")) break;
-          teams = missionTeams(doc, mission.id);
         }
+        if (!dispatched) log(`Tím ${teamId}: nenašla sa vhodná misia.`);
       }
       if (stopped) throw new Error("Zastavené používateľom.");
-      log(`Prehľad misií dokončený. Vyslaných tímov: ${sent.size}.`);
+      $("#sgo-missions-progress-count").textContent = `Vyslané tímy: ${sent} / ${available.size}`;
+      log(`Prehľad misií dokončený. Vyslaných tímov: ${sent}.`);
     }
     function renderShipMissions() {
       const list = $("#sgo-ships-list-missions");

@@ -387,10 +387,48 @@ test("dispatch skips low scores, prefers planet missions and does not repeat sen
   };
   const ui = setup(t, withTeams(docs), async (url, opts) => { calls.push(Object.fromEntries(opts.body)); return success(url); });
   await ui.get("#sgo-missions-send").listeners.click();
-  assert.deepEqual(calls.map(x => [x.tym_id, x.mise_id]), [["2", "2"], ["1", "1"]]);
+  assert.deepEqual(calls.map(x => [x.tym_id, x.mise_id]), [["1", "1"], ["2", "2"]]);
   assert.match(ui.get("#sgo-missions-log").textContent, /Tím 1 má 100 %, nevysielam/);
   assert.match(ui.get("#sgo-missions-log").textContent, /Vyslaných tímov: 2/);
   assert.deepEqual(calls.map(x => x.taktika), ["opatrny", "opatrny"]);
+});
+
+test("dispatch chooses each team's first suitable mission and reuses each detail once", async t => {
+  const reads = [];
+  const posts = [];
+  const docs = async url => {
+    const p = new URL(url).searchParams;
+    reads.push(`${p.get("s")}:${p.get("id") || ""}`);
+    if (p.get("s") === "stanka") return teamOverview(["1", "2", "3"]);
+    if (p.get("s") === "mise") return list([card("1"), card("2", true), card("3")]);
+    return detail(p.get("id") === "2" ?
+      [team("1", 130), team("2", 101), team("3", 100)] :
+      [team("1", 150), team("2", 150), team("3", 101)], p.get("id"));
+  };
+  const ui = setup(t, docs, async (url, opts) => { posts.push(Object.fromEntries(opts.body)); return success(url); });
+  await ui.get("#sgo-missions-send").listeners.click();
+  assert.deepEqual(posts.map(post => [post.tym_id, post.mise_id]), [["1", "2"], ["2", "2"], ["3", "1"]]);
+  assert.deepEqual(reads, ["stanka:", "mise:", "mise_detail:2", "mise_detail:1"]);
+  assert.match(ui.get("#sgo-missions-log").textContent, /Tím 3 má 100 %, nevysielam/);
+  assert.match(ui.get("#sgo-missions-progress-count").textContent, /3 \/ 3/);
+});
+
+test("an explicitly rejected team continues to its next priority without repeating details", async t => {
+  const reads = [];
+  const calls = [];
+  const ui = setup(t, async url => {
+    const p = new URL(url).searchParams;
+    reads.push(`${p.get("s")}:${p.get("id") || ""}`);
+    if (p.get("s") === "stanka") return teamOverview(["1", "2"]);
+    if (p.get("s") === "mise") return list([card("1"), card("2", true)]);
+    return detail([team("1", 101), team("2", 101)], p.get("id"));
+  }, async (url, options) => {
+    const values = Object.fromEntries(options.body); calls.push(values);
+    return { ...success(url), json: async () => ({ success: !(values.tym_id === "1" && values.mise_id === "2"), message: "Odpoveď hry" }) };
+  });
+  await ui.get("#sgo-missions-send").listeners.click();
+  assert.deepEqual(calls.map(call => [call.tym_id, call.mise_id]), [["1", "2"], ["1", "1"], ["2", "2"]]);
+  assert.deepEqual(reads, ["stanka:", "mise:", "mise_detail:2", "mise_detail:1"]);
 });
 
 test("dispatch sends selected tactics and logs them, without sending unavailable tactics", async t => {

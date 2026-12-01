@@ -298,7 +298,10 @@ misii; v hre musi byt aktivny filter **Vsechny**. Hra moze za vyslanie
 uctovat suroviny. Dostupnu cenu zobrazuje v denniku; zisk planety nie je
 zaruceny. Medzi krokmi su kratke premenlive pauzy, ktore nezarucuju sulad
 s pravidlami hry ani ochranu pred detekciou.
-Pred prehladavanim misii overi volne timy a skonci po vyslani posledneho.
+Pred prehladavanim misii overi volne timy. Kazdemu postupne vyberie prvu
+vhodnu misiu podla priority; detail misie nacita v jednom behu iba raz a
+skore ostatnych volnych timov pouzije z neho. Pri odmietnuti hry skusi
+dalsiu misiu, pri neistom vysledku zastavi. Skonci po vyslani posledneho timu.
 Panel zobrazuje priebeh kontroly clenov aj pocet vyslanych timov.
 
 V karte **Lodne misie** nacitanie precita doky a postupne precita misie,
