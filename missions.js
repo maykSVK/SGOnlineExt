@@ -127,6 +127,33 @@
     }
     return ships;
   }
+  function dockShips(doc, available) {
+    const root = doc.querySelector("#upgrady");
+    const slots = [...doc.querySelectorAll("#upgrady .hangar-zaklad")];
+    const hangars = [...doc.querySelectorAll("#upgrady .hangar")];
+    if (!root || !slots.length || slots.length !== hangars.length) throw new Error("Nerozpoznaný počet hangárov v dokoch.");
+    const names = new Set();
+    const ships = [];
+    let empty = 0;
+    for (const hangar of hangars) {
+      const name = clean(hangar.querySelector(".nazev-lodi")?.textContent);
+      if (!name) {
+        if (hangar.querySelector(".img-lodi")) throw new Error("Nerozpoznaný obsah hangára.");
+        empty++;
+        continue;
+      }
+      if (names.has(name)) throw new Error("Lode v dokoch nemajú jednoznačné názvy.");
+      names.add(name);
+      const type = clean(hangar.querySelector('img[title="Typ lodě"]')?.closest("td")?.nextElementSibling?.textContent);
+      const status = clean(hangar.querySelector('img[title="Stav lodi"]')?.closest("td")?.nextElementSibling?.textContent);
+      if (!type || !["Na misi", "Ukotvena v hangáru"].includes(status)) throw new Error(`Nerozpoznaný stav lode ${name}.`);
+      const free = available.find(ship => ship.name === name);
+      if ((status === "Ukotvena v hangáru") !== Boolean(free)) throw new Error(`Nesúhlasí dostupnosť lode ${name} v dokoch a misiách.`);
+      ships.push({ name, type, status, id: free?.id || null });
+    }
+    if (available.some(ship => !names.has(ship.name))) throw new Error("Loď z misií sa nenašla v dokoch.");
+    return { ships, empty };
+  }
   function shipDetail(doc, missionId, shipId) {
     const priceRow = [...doc.querySelectorAll("tr")].find(row => row.querySelector('img[title="Cena mise"]'));
     const cell = priceRow?.cells?.[1];
@@ -176,10 +203,10 @@
         <div class="sgo-missions-card-heading"><span class="sgo-missions-number" aria-hidden="true">03</span><div><h3 id="sgo-ships-title">Lodné misie</h3><p>Načítaj misie, odmeny a cenu pre každú voľnú loď.</p></div></div>
         <p class="sgo-missions-warning">Loď sa môže poškodiť alebo zničiť. Vojenský sprievod sa nekupuje.</p>
         <button type="button" id="sgo-ships-load" class="sgo-missions-button">Načítať lodné misie</button>
-        <label class="sgo-ships-choice" for="sgo-ships-mission">Misia</label>
-        <select id="sgo-ships-mission" disabled><option value="">Najprv načítaj misie</option></select>
-        <div id="sgo-ships-info" class="sgo-ships-info"></div>
-        <button type="button" id="sgo-ships-send" class="sgo-missions-button" disabled>Vyslať všetky dostupné lode</button>
+        <p id="sgo-ships-docks" class="sgo-missions-warning" role="status"></p>
+        <fieldset id="sgo-ships-selection" class="sgo-ships-selection"><legend>Lode</legend><div id="sgo-ships-list">Najprv načítaj lodné misie.</div></fieldset>
+        <fieldset id="sgo-ships-missions" class="sgo-ships-selection"><legend>Dostupné misie</legend><div id="sgo-ships-list-missions">Najprv načítaj lodné misie.</div></fieldset>
+        <button type="button" id="sgo-ships-send" class="sgo-missions-button" disabled>Vyslať vybrané lode</button>
       </section>
       <section class="sgo-missions-progress" aria-labelledby="sgo-missions-progress-title">
         <div class="sgo-missions-progress-heading"><h3 id="sgo-missions-progress-title">Priebeh</h3><button type="button" id="sgo-missions-stop" disabled>Zastaviť</button></div>
@@ -194,6 +221,9 @@
     let working = false;
     let stopped = false;
     let shipOptions = [];
+    let dockList = [];
+    let selectedShips = new Set();
+    let selectedMission = "";
     function lines() {
       const value = JSON.parse(sessionStorage.getItem(LOG_KEY) || "[]");
       if (!Array.isArray(value) || value.some(x => typeof x !== "string")) throw new Error("Denník misií je poškodený.");
@@ -205,8 +235,9 @@
       $("#sgo-missions-prepare").disabled = working;
       $("#sgo-missions-send").disabled = working;
       $("#sgo-ships-load").disabled = working;
-      $("#sgo-ships-mission").disabled = working || !shipOptions.length;
-      $("#sgo-ships-send").disabled = working || !shipOptions.some(option => option.id === $("#sgo-ships-mission").value);
+      $("#sgo-ships-selection").disabled = working;
+      $("#sgo-ships-missions").disabled = working;
+      $("#sgo-ships-send").disabled = working || !shipOptions.some(option => option.id === selectedMission && option.ships.some(ship => selectedShips.has(ship.id) && ship.available));
       $("#sgo-missions-stop").disabled = !working;
     }
     function log(text) {
@@ -303,27 +334,67 @@
       if (stopped) throw new Error("Zastavené používateľom.");
       log(`Prehľad misií dokončený. Vyslaných tímov: ${sent.size}.`);
     }
-    function renderShipInfo() {
-      const option = shipOptions.find(item => item.id === $("#sgo-ships-mission").value);
-      $("#sgo-ships-info").textContent = option ? [
-        `Odmeny: ${option.rewards.join(", ")}`,
-        `Úroveň ${option.level} · ${option.duration} h · poškodenie ${option.damage}`,
-        ...option.ships.map(ship => `${ship.name}: ${ship.price}${ship.available ? "" : " · misia nedostupná"}`)
-      ].join("\n") : "";
+    function renderShipMissions() {
+      const list = $("#sgo-ships-list-missions");
+      list.replaceChildren();
+      const visible = shipOptions.filter(option => option.ships.some(ship => selectedShips.has(ship.id) && ship.available));
+      if (!visible.some(option => option.id === selectedMission)) selectedMission = "";
+      if (!visible.length) list.textContent = selectedShips.size ? "Pre vybrané lode nie je dostupná žiadna misia." : "Vyber aspoň jednu voľnú loď.";
+      for (const mission of visible) {
+        const label = document.createElement("label");
+        label.className = "sgo-ship-mission";
+        const radio = document.createElement("input");
+        radio.type = "radio"; radio.name = "sgo-ship-mission"; radio.value = mission.id; radio.checked = mission.id === selectedMission;
+        radio.addEventListener("change", () => { selectedMission = mission.id; draw(); });
+        const info = document.createElement("span");
+        const title = document.createElement("strong");
+        title.textContent = mission.name;
+        const details = document.createElement("span");
+        details.className = "sgo-ship-mission-details";
+        const prices = mission.ships.filter(ship => selectedShips.has(ship.id)).map(ship =>
+          `${ship.name}: ${ship.available ? ship.price : "nedostupná"}`);
+        details.textContent = `Level ${mission.level} · ${mission.duration} h · Poškodenie ${mission.damage}\nOdmeny: ${mission.rewards.join(", ")}\n${prices.join(" · ")}`;
+        info.append(title, details); label.append(radio, info); list.append(label);
+      }
       draw();
+    }
+    function renderShipSelection() {
+      const list = $("#sgo-ships-list");
+      list.replaceChildren();
+      for (const ship of dockList) {
+        const label = document.createElement("label");
+        label.className = "sgo-ship-item";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox"; checkbox.disabled = !ship.id; checkbox.checked = Boolean(ship.id && selectedShips.has(ship.id));
+        checkbox.addEventListener("change", () => {
+          if (checkbox.checked) selectedShips.add(ship.id); else selectedShips.delete(ship.id);
+          renderShipMissions();
+        });
+        const text = document.createElement("span");
+        text.textContent = `${ship.name} · ${ship.type}${ship.id ? "" : " · na misii"}`;
+        label.append(checkbox, text); list.append(label);
+      }
+      if (!dockList.length) list.textContent = "V dokoch nie sú žiadne lode.";
+      renderShipMissions();
     }
     async function loadShips() {
       shipOptions = [];
-      const select = $("#sgo-ships-mission");
-      select.replaceChildren();
-      const placeholder = document.createElement("option");
-      placeholder.value = ""; placeholder.textContent = "Vyber misiu";
-      select.append(placeholder);
-      renderShipInfo();
+      dockList = []; selectedShips.clear(); selectedMission = "";
+      $("#sgo-ships-docks").textContent = "";
+      renderShipSelection();
       log("Načítavam hangár a lodné misie.");
       const doc = await getDocument(shipUrl());
       const ships = availableShips(doc);
+      await pause();
+      const dockUrl = new URL(shipUrl()); dockUrl.searchParams.set("p", "doky");
+      const docks = dockShips(await getDocument(dockUrl.href), ships);
+      dockList = docks.ships;
+      selectedShips = new Set(dockList.filter(ship => ship.id && ship.name.toLowerCase() !== "starter").map(ship => ship.id));
+      $("#sgo-ships-docks").textContent = docks.empty ? `Voľné miesto v dokoch: ${docks.empty}. Nezabudni dokúpiť loď.` : "Doky sú plné.";
+      renderShipSelection();
+      log($("#sgo-ships-docks").textContent);
       if (!ships.length) { log("V hangári nie je žiadna voľná loď."); return; }
+      $("#sgo-ships-list-missions").textContent = "Načítavam dostupnosť a ceny misií…";
       const missions = shipMissions(doc);
       const options = [];
       let completed = 0;
@@ -342,16 +413,12 @@
       }
       $("#sgo-missions-progress-count").textContent = `Načítanie cien: ${completed} / ${total}`;
       shipOptions = options;
-      for (const mission of options) {
-        const item = document.createElement("option");
-        item.value = mission.id; item.textContent = mission.name;
-        select.append(item);
-      }
-      log(`Načítaných ${missions.length} lodných misií a ${ships.length} lodí. Vyber misiu.`);
-      renderShipInfo();
+      const visible = options.filter(option => option.ships.some(ship => selectedShips.has(ship.id) && ship.available)).length;
+      log(`Pre vybrané lode je dostupných ${visible} misií. Vyber misiu.`);
+      renderShipMissions();
     }
     async function dispatchShips() {
-      const mission = shipOptions.find(item => item.id === $("#sgo-ships-mission").value);
+      const mission = shipOptions.find(item => item.id === selectedMission && item.ships.some(ship => selectedShips.has(ship.id) && ship.available));
       if (!mission) throw new Error("Najprv načítaj a vyber lodnú misiu.");
       const overview = await getDocument(shipUrl());
       const current = availableShips(overview);
@@ -359,8 +426,9 @@
         throw new Error("Zoznam voľných lodí sa zmenil. Znovu načítaj misie a ceny.");
       }
       let sent = 0;
-      for (const [index, ship] of mission.ships.entries()) {
-        $("#sgo-missions-progress-count").textContent = `Lode: ${index + 1} / ${mission.ships.length} · vyslané ${sent}`;
+      const chosen = mission.ships.filter(ship => selectedShips.has(ship.id));
+      for (const [index, ship] of chosen.entries()) {
+        $("#sgo-missions-progress-count").textContent = `Lode: ${index + 1} / ${chosen.length} · vyslané ${sent}`;
         await pause();
         const doc = await getDocument(shipUrl({ mission: mission.id, lod: ship.id }));
         const detail = shipDetail(doc, mission.id, ship.id);
@@ -389,9 +457,9 @@
         log(`${description}: vyslanie potvrdené.`);
       }
       if (stopped) throw new Error("Zastavené používateľom.");
-      $("#sgo-missions-progress-count").textContent = `Lode: ${mission.ships.length} / ${mission.ships.length} · vyslané ${sent}`;
+      $("#sgo-missions-progress-count").textContent = `Lode: ${chosen.length} / ${chosen.length} · vyslané ${sent}`;
       shipOptions = [];
-      renderShipInfo();
+      renderShipMissions();
       log(`Lodné misie dokončené. Vyslaných lodí: ${sent}. Pred ďalším vyslaním načítaj misie znova.`);
     }
     async function run(task) {
@@ -406,7 +474,6 @@
     $("#sgo-missions-send").addEventListener("click", () => run(dispatch));
     $("#sgo-ships-load").addEventListener("click", () => run(loadShips));
     $("#sgo-ships-send").addEventListener("click", () => run(dispatchShips));
-    $("#sgo-ships-mission").addEventListener("change", renderShipInfo);
     $("#sgo-missions-stop").addEventListener("click", () => { stopped = true; log("Zastavenie po dokončení aktuálnej požiadavky."); });
     $("#sgo-missions-ack").addEventListener("click", () => {
       if (working) return;
@@ -416,7 +483,7 @@
     draw();
     return { get isWorking() { return working; } };
   }
-  const api = { missionList, missionTeams, memberIds, availableTeamIds, memberActions, chooseTactic, shipMissions, availableShips, shipDetail, shipSent, mount };
+  const api = { missionList, missionTeams, memberIds, availableTeamIds, memberActions, chooseTactic, shipMissions, availableShips, dockShips, shipDetail, shipSent, mount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SGOMissions = api;
 })(globalThis);

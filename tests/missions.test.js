@@ -52,7 +52,11 @@ function setup(t, getDocument, post) {
   globalThis.location = location;
   const storage = new Map();
   globalThis.sessionStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, val) => storage.set(key, String(val)), removeItem: key => storage.delete(key) };
-  globalThis.document = { createElement: () => ({}) };
+  function fakeElement() {
+    return { textContent: "", children: [], listeners: {}, append(...children) { this.children.push(...children); },
+      addEventListener(name, fn) { this.listeners[name] = fn; } };
+  }
+  globalThis.document = { createElement: fakeElement };
   const elements = new Map();
   const container = { querySelector(selector) {
     if (!elements.has(selector)) elements.set(selector, { textContent: "", value: "", children: [], hidden: false, disabled: false, listeners: {},
@@ -62,6 +66,29 @@ function setup(t, getDocument, post) {
   } };
   const module = M.mount(container, { getDocument, post, canEdit: () => true, delay: async () => {}, random: () => 0 });
   return { module, container, storage, get: selector => container.querySelector(selector) };
+}
+function dockFixture(entries = [["Loď A", "Transport Ship", "Ukotvena v hangáru"], ["Loď B", "Transport Ship", "Ukotvena v hangáru"]], empty = 0) {
+  const hangars = entries.map(([name, type, status]) => ({
+    querySelector(selector) {
+      if (selector === ".nazev-lodi") return { textContent: name };
+      if (selector.includes("Typ lodě")) return { closest: () => ({ nextElementSibling: { textContent: type } }) };
+      if (selector.includes("Stav lodi")) return { closest: () => ({ nextElementSibling: { textContent: status } }) };
+      return null;
+    }
+  })).concat(Array.from({ length: empty }, () => ({ querySelector: () => null })));
+  return { querySelector: selector => selector === "#upgrady" ? {} : null,
+    querySelectorAll: selector => selector.endsWith(".hangar-zaklad") ? hangars.map(() => ({})) : hangars };
+}
+function shipDocs(initial, detail) {
+  return async url => {
+    const params = new URL(url).searchParams;
+    if (params.get("p") === "doky") return dockFixture();
+    return params.has("mission") ? detail(params.get("lod")) : initial;
+  };
+}
+function selectShipMission(ui, index = 0) {
+  const radio = ui.get("#sgo-ships-list-missions").children[index].children[0];
+  radio.checked = true; radio.listeners.change();
 }
 function success(url, message = "Hotovo") {
   return { ok: true, redirected: false, url, json: async () => ({ success: true, message }) };
@@ -102,16 +129,16 @@ test("no available team avoids scanning missions", async t => {
   assert.match(ui.get("#sgo-missions-log").textContent, /Žiadny tím nie je voľný/);
 });
 
-function shipFixture({ price = "100", sendable = true, active = [], resources = null } = {}) {
+function shipFixture({ price = "100", sendable = true, active = [], resources = null, shipA = "Loď A", missionId = "10" } = {}) {
   const image = title => element({ attributes: { title } });
-  const row = element({ attributes: { onclick: "location.href='game.php?page=jednotky&akce=kosmicke-lode&p=mise&mission=10&lod=1#mise-top';" },
+  const row = element({ attributes: { onclick: `location.href='game.php?page=jednotky&akce=kosmicke-lode&p=mise&mission=${missionId}&lod=1#mise-top';` },
     cells: [{ textContent: "Misia A" }, { textContent: "1" }, { textContent: "2" }, { textContent: "4% - 8%" },
       { querySelectorAll: () => [image("Můžete nalézt planetu"), image("Zásoby neutronia")] }] });
   const screen = {
     querySelectorAll: () => [{ value: "0" }, { value: "2", textContent: "Loď B (L: 3)" }],
-    querySelector: selector => selector.startsWith("input") ? { value: "1" } : { textContent: "Loď A" }
+    querySelector: selector => selector.startsWith("input") ? { value: "1" } : { textContent: shipA }
   };
-  const url = "https://stargame-online.cz/www/game.php?page=jednotky&akce=kosmicke-lode&p=mise&mission=10&lod=1";
+  const url = `https://stargame-online.cz/www/game.php?page=jednotky&akce=kosmicke-lode&p=mise&mission=${missionId}&lod=1`;
   const costNodes = (resources || [[price, "Naqiton"]]).flatMap(([amount, title]) =>
     [{ nodeType: 3, textContent: amount }, { nodeType: 1, tagName: "IMG", getAttribute: () => title }]);
   const priceRow = { cells: [{}, { childNodes: costNodes }],
@@ -122,7 +149,7 @@ function shipFixture({ price = "100", sendable = true, active = [], resources = 
     querySelectorAll: selector => selector === "table.table tr[onclick]" ? [row] : selector === "#probihajici-mise tr" ? activeRows : [],
     detail(shipId) {
       const form = { method: "post", getAttribute: () => url.replace("lod=1", `lod=${shipId}`),
-        querySelector: selector => ({ value: selector.includes("id-lodi") ? shipId : "10" }) };
+        querySelector: selector => ({ value: selector.includes("id-lodi") ? shipId : missionId }) };
       const button = { value: "Odeslat", disabled: false, closest: () => form };
       return { querySelector: selector => selector === 'form button[name="send"]' && sendable ? button : null,
         querySelectorAll: selector => selector === "tr" ? [priceRow] : selector === "#probihajici-mise tr" ? activeRows : [] };
@@ -150,17 +177,16 @@ test("ship parsers include selected ship, rewards, costs and exact active missio
 test("ship dispatch verifies each response and blocks ambiguous results without retry", async t => {
   let posts = 0;
   const initial = shipFixture();
-  const ui = setup(t, async url => new URL(url).searchParams.has("mission") ?
-    initial.detail(new URL(url).searchParams.get("lod")) : initial, async url => {
+  const ui = setup(t, shipDocs(initial, id => initial.detail(id)), async url => {
     posts++;
     return { ok: true, url, text: async () => "result" };
   });
   globalThis.DOMParser = class { parseFromString() { return shipFixture(); } };
   await ui.get("#sgo-ships-load").listeners.click();
-  ui.get("#sgo-ships-mission").value = "10";
-  ui.get("#sgo-ships-mission").listeners.change();
-  assert.match(ui.get("#sgo-ships-info").textContent, /Loď A: 100 Naqiton/);
-  assert.match(ui.get("#sgo-ships-info").textContent, /Můžete nalézt planetu/);
+  selectShipMission(ui);
+  const details = ui.get("#sgo-ships-list-missions").children[0].children[1].children[1].textContent;
+  assert.match(details, /Loď A: 100 Naqiton/);
+  assert.match(details, /Můžete nalézt planetu/);
   await ui.get("#sgo-ships-send").listeners.click();
   assert.equal(posts, 1);
   assert.ok(ui.storage.has("sgo-missions-pending"));
@@ -172,13 +198,10 @@ test("changed ship mission costs stop dispatch before posting", async t => {
   let detailReads = 0;
   let posts = 0;
   const initial = shipFixture();
-  const ui = setup(t, async url => {
-    const id = new URL(url).searchParams.get("lod");
-    if (!id) return initial;
-    return shipFixture({ price: ++detailReads > 2 ? "200" : "100" }).detail(id);
-  }, async () => { posts++; });
+  const ui = setup(t, shipDocs(initial, id => shipFixture({ price: ++detailReads > 2 ? "200" : "100" }).detail(id)),
+    async () => { posts++; });
   await ui.get("#sgo-ships-load").listeners.click();
-  ui.get("#sgo-ships-mission").value = "10";
+  selectShipMission(ui);
   await ui.get("#sgo-ships-send").listeners.click();
   assert.equal(posts, 0);
   assert.match(ui.get("#sgo-missions-log").textContent, /cena sa zmenila/);
@@ -186,21 +209,93 @@ test("changed ship mission costs stop dispatch before posting", async t => {
 test("ship dispatch skips unavailable ships and confirms a successful dispatch", async t => {
   const posts = [];
   const initial = shipFixture();
-  const ui = setup(t, async url => {
-    const id = new URL(url).searchParams.get("lod");
-    return id ? shipFixture({ sendable: id === "1" }).detail(id) : initial;
-  }, async (url, opts) => {
+  const ui = setup(t, shipDocs(initial, id => shipFixture({ sendable: id === "1" }).detail(id)), async (url, opts) => {
     posts.push(Object.fromEntries(opts.body));
     return { ok: true, url, text: async () => "result" };
   });
   globalThis.DOMParser = class { parseFromString() { return shipFixture({ active: [["Loď A", "10", "Misia A"]] }); } };
   await ui.get("#sgo-ships-load").listeners.click();
-  ui.get("#sgo-ships-mission").value = "10";
+  selectShipMission(ui);
   await ui.get("#sgo-ships-send").listeners.click();
   assert.deepEqual(posts, [{ "id-lodi": "1", mise: "10", send: "Odeslat" }]);
   assert.equal(ui.storage.has("sgo-missions-pending"), false);
   assert.match(ui.get("#sgo-missions-log").textContent, /Loď B: misia nie je dostupná/);
   assert.match(ui.get("#sgo-missions-log").textContent, /Vyslaných lodí: 1/);
+});
+test("dock overview warns about empty slots and validates every ship", () => {
+  const available = [{ id: "1", name: "Starter" }, { id: "2", name: "Loď B" }];
+  const dock = dockFixture([["Starter", "Conquest Ship", "Ukotvena v hangáru"],
+    ["Loď B", "Transport Ship", "Ukotvena v hangáru"], ["Na misii", "Transport Ship", "Na misi"]], 2);
+  const result = M.dockShips(dock, available);
+  assert.equal(result.empty, 2);
+  assert.deepEqual(result.ships.map(ship => ship.id), ["1", "2", null]);
+  assert.throws(() => M.dockShips(dock, available.slice(0, 1)), /Nesúhlasí/);
+  assert.throws(() => M.dockShips({ ...dock, querySelectorAll: selector => selector.endsWith(".hangar-zaklad") ? [{}] : [] }, []), /počet hangárov/);
+});
+test("overview updates available missions with selected ships and leaves Starter unchecked", async t => {
+  const first = shipFixture({ shipA: "Starter" });
+  const second = shipFixture({ shipA: "Starter", missionId: "20" });
+  const base = { ...first, querySelectorAll: selector => selector === "table.table tr[onclick]" ?
+    [...first.querySelectorAll(selector), ...second.querySelectorAll(selector)] : first.querySelectorAll(selector) };
+  const docks = dockFixture([["Starter", "Conquest Ship", "Ukotvena v hangáru"],
+    ["Loď B", "Transport Ship", "Ukotvena v hangáru"], ["Na misii", "Transport Ship", "Na misi"]], 1);
+  const posts = [];
+  const ui = setup(t, async url => {
+    const p = new URL(url).searchParams;
+    if (p.get("p") === "doky") return docks;
+    if (!p.has("mission")) return base;
+    return shipFixture({ shipA: "Starter", missionId: p.get("mission"),
+      sendable: p.get("mission") === "10" ? p.get("lod") === "2" : p.get("lod") === "1" }).detail(p.get("lod"));
+  }, async (url, opts) => { posts.push(Object.fromEntries(opts.body)); return { ok: true, url, text: async () => "" }; });
+  globalThis.DOMParser = class { parseFromString() { return shipFixture({ active: [["Loď B", "10", "Misia A"]] }); } };
+  await ui.get("#sgo-ships-load").listeners.click();
+  const choices = ui.get("#sgo-ships-list").children;
+  assert.equal(choices[0].children[0].checked, false);
+  assert.equal(choices[1].children[0].checked, true);
+  assert.equal(choices[2].children[0].disabled, true);
+  assert.match(ui.get("#sgo-ships-docks").textContent, /Voľné miesto v dokoch: 1/);
+  let missions = ui.get("#sgo-ships-list-missions").children;
+  assert.equal(missions.length, 1);
+  assert.equal(missions[0].children[0].value, "10");
+  assert.match(missions[0].children[1].children[1].textContent, /Level 1 · 2 h · Poškodenie 4% - 8%/);
+  choices[0].children[0].checked = true; choices[0].children[0].listeners.change();
+  missions = ui.get("#sgo-ships-list-missions").children;
+  assert.deepEqual(missions.map(row => row.children[0].value), ["10", "20"]);
+  choices[0].children[0].checked = false; choices[0].children[0].listeners.change();
+  choices[1].children[0].checked = false; choices[1].children[0].listeners.change();
+  assert.equal(ui.get("#sgo-ships-list-missions").children.length, 0);
+  assert.match(ui.get("#sgo-ships-list-missions").textContent, /Vyber aspoň jednu voľnú loď/);
+  assert.equal(ui.get("#sgo-ships-send").disabled, true);
+  choices[1].children[0].checked = true; choices[1].children[0].listeners.change();
+  selectShipMission(ui);
+  await ui.get("#sgo-ships-send").listeners.click();
+  assert.deepEqual(posts.map(post => post["id-lodi"]), ["2"]);
+});
+test("overview shows no mission if none of the selected ships can send", async t => {
+  const initial = shipFixture();
+  const ui = setup(t, shipDocs(initial, id => shipFixture({ sendable: false }).detail(id)), async () => { throw new Error("Unexpected POST"); });
+  await ui.get("#sgo-ships-load").listeners.click();
+  assert.equal(ui.get("#sgo-ships-list-missions").children.length, 0);
+  assert.match(ui.get("#sgo-ships-list-missions").textContent, /nie je dostupná žiadna misia/);
+  assert.equal(ui.get("#sgo-ships-send").disabled, true);
+});
+test("Starter can be explicitly selected for dispatch", async t => {
+  const initial = shipFixture({ shipA: "Starter" });
+  const docks = dockFixture([["Starter", "Conquest Ship", "Ukotvena v hangáru"], ["Loď B", "Transport Ship", "Ukotvena v hangáru"]]);
+  const posts = [];
+  const ui = setup(t, async url => {
+    const p = new URL(url).searchParams;
+    if (p.get("p") === "doky") return docks;
+    return p.has("mission") ? initial.detail(p.get("lod")) : initial;
+  }, async (url, opts) => { posts.push(Object.fromEntries(opts.body)); return { ok: true, url, text: async () => "" }; });
+  globalThis.DOMParser = class { parseFromString() { return shipFixture({ active: [["Starter", "10", "Misia A"]] }); } };
+  await ui.get("#sgo-ships-load").listeners.click();
+  const choices = ui.get("#sgo-ships-list").children;
+  choices[0].children[0].checked = true; choices[0].children[0].listeners.change();
+  choices[1].children[0].checked = false; choices[1].children[0].listeners.change();
+  selectShipMission(ui);
+  await ui.get("#sgo-ships-send").listeners.click();
+  assert.deepEqual(posts.map(post => post["id-lodi"]), ["1"]);
 });
 
 test("tactic uses diplomatic category first and exact 130 percent threshold", () => {

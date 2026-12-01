@@ -301,9 +301,12 @@ s pravidlami hry ani ochranu pred detekciou.
 Pred prehladavanim misii overi volne timy a skonci po vyslani posledneho.
 Panel zobrazuje priebeh kontroly clenov aj pocet vyslanych timov.
 
-V karte **Lodne misie** nacitanie postupne precita dostupne misie, odmeny
-a ceny pre jednotlive volne lode. Po vybere misie sa tieto udaje zobrazia
-v paneli. Tlacidlo vysle volne lode, pre ktore hra poskytuje formular;
+V karte **Lodne misie** nacitanie precita doky a postupne precita misie,
+odmeny a ceny pre jednotlive volne lode. Panel upozorni na prazdne hangare
+a zobrazi aj lode na misii. Z volnych lodi su predvolene vybrane vsetky
+okrem Startera; ich vyber mozno zmenit. Prehlad zobrazuje parametre, odmeny
+a ceny len tych misii, ktore su dostupne aspon jednej vybranej lodi.
+Tlacidlo vysle vybrane volne lode, pre ktore hra poskytuje formular;
 ostatne zaznamena a preskoci. Pred vyslanim znovu overi zoznam lodi a cenu;
 pri zmene treba nacitat udaje znovu. Lode sa mozu poskodit alebo znicit.
 Vojensky sprievod sa automaticky nekupuje. Nacitanie cen vyzaduje jednu
