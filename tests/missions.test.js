@@ -207,7 +207,7 @@ test("ship dispatch verifies each response and blocks ambiguous results without 
   await ui.get("#sgo-ships-load").listeners.click();
   selectShipMission(ui);
   const details = ui.get("#sgo-ships-list-missions").children[0].children[1].children;
-  assert.match(details[3].textContent, /Loď A: 100 Naqiton/);
+  assert.equal(details.length, 3, "the overview does not display per-ship prices");
   assert.equal(details[2].children[1].src, "https://stargame-online.cz/img/stavby/pl.png");
   assert.equal(details[2].children[1].alt, "Můžete nalézt planetu");
   assert.equal(details[2].children[1].title, "Můžete nalézt planetu");
@@ -240,6 +240,7 @@ test("ship dispatch skips unavailable ships and confirms a successful dispatch",
   });
   globalThis.DOMParser = class { parseFromString() { return shipFixture({ active: [["Loď A", "10", "Misia A"]] }); } };
   await ui.get("#sgo-ships-load").listeners.click();
+  assert.match(ui.get("#sgo-ships-list-missions").children[0].children[1].children[3].textContent, /1 z 2 vybraných lodí/);
   selectShipMission(ui);
   await ui.get("#sgo-ships-send").listeners.click();
   assert.deepEqual(posts, [{ "id-lodi": "1", mise: "10", send: "Odeslat" }]);

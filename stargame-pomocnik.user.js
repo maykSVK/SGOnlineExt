@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         StarGame pomocnik
 // @namespace    https://github.com/maykSVK/SGOnlineExt
-// @version      0.7.4
+// @version      0.7.5
 // @description  StarGame helper for army, planet readiness and other game features.
 // @homepageURL  https://github.com/maykSVK/SGOnlineExt
 // @match        https://stargame-online.cz/www/game.php*
@@ -4518,8 +4518,8 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         title.textContent = mission.name;
         const details = document.createElement("span");
         details.className = "sgo-ship-mission-details";
-        const prices = mission.ships.filter(ship => selectedShips.has(ship.id)).map(ship =>
-          `${ship.name}: ${ship.available ? ship.price : "nedostupná"}`);
+        const selected = mission.ships.filter(ship => selectedShips.has(ship.id));
+        const available = selected.filter(ship => ship.available).length;
         details.textContent = `Level ${mission.level} · ${mission.duration} h · Poškodenie ${mission.damage}`;
         const rewards = document.createElement("span");
         rewards.className = "sgo-ship-rewards";
@@ -4531,10 +4531,14 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           icon.src = reward.src; icon.alt = reward.title; icon.title = reward.title;
           rewards.append(icon);
         }
-        const cost = document.createElement("span");
-        cost.className = "sgo-ship-mission-details";
-        cost.textContent = prices.join(" · ");
-        info.append(title, details, rewards, cost); label.append(radio, info); list.append(label);
+        info.append(title, details, rewards);
+        if (available < selected.length) {
+          const availability = document.createElement("span");
+          availability.className = "sgo-ship-mission-details";
+          availability.textContent = `Dostupná pre ${available} z ${selected.length} vybraných lodí.`;
+          info.append(availability);
+        }
+        label.append(radio, info); list.append(label);
       }
       draw();
     }
