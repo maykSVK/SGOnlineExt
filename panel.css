@@ -131,9 +131,13 @@
 #sgo-addon .sgo-missions-rules { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
 #sgo-addon .sgo-missions-rules span { padding: 3px 7px; border-radius: 5px; background: #0e1c2c; color: #b7cde3; font-size: 10px; }
 #sgo-addon .sgo-missions-warning { margin: 8px 0 0; color: #eac57c; font-size: 10px; line-height: 1.4; }
+#sgo-addon .sgo-ships-choice { display: block; margin: 12px 0 5px; color: #c8d8e9; font-size: 11px; }
+#sgo-addon #sgo-ships-mission { width: 100%; }
+#sgo-addon .sgo-ships-info:not(:empty) { margin-top: 9px; color: #b7c8d9; font-size: 11px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 #sgo-addon .sgo-missions-progress-heading, #sgo-addon .sgo-missions-log-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #sgo-addon #sgo-missions-stop { padding: 5px 9px; border-color: #ff9a8944; background: #ff9a8910; color: #ffb1a3; font-size: 11px; }
 #sgo-addon #sgo-missions-status { margin: 7px 0 0; color: #b7c8d9; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+#sgo-addon .sgo-missions-progress-count:not(:empty) { margin: 9px 0 0; color: var(--sgo-accent); font-size: 11px; font-weight: 600; }
 #sgo-addon #sgo-missions-pending { margin-top: 10px; padding: 10px; border: 1px solid #ff8e83; border-radius: 7px; color: #ffb1a3; font-size: 11px; }
 #sgo-addon #sgo-missions-pending p { margin: 0 0 8px; }
 #sgo-addon #sgo-missions-pending button { font-size: 11px; }

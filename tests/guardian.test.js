@@ -63,6 +63,20 @@ function marketDoc(offers, { hidden = false } = {}) {
   const table = { closest: () => hidden ? {} : null, querySelectorAll: () => rows };
   return { querySelector: selector => selector === "#obchodPlanety" ? table : null };
 }
+test("advent checks the Prague calendar day and distinguishes claimed, available and unknown", () => {
+  const now = Date.parse("2026-12-01T10:00:00Z");
+  assert.equal(G.isAdventMonth(now), true);
+  assert.equal(G.isAdventMonth(Date.parse("2026-11-30T22:30:00Z")), false);
+  assert.equal(G.isAdventMonth(Date.parse("2026-11-30T23:30:00Z")), true);
+  const doc = state => ({ querySelectorAll: () => Array.from({ length: 24 }, (_, i) => ({
+    querySelector: selector => i !== 0 ? null : selector.includes("getByDay") ? state.input : state.claimed ? {} : null
+  })) });
+  assert.equal(G.readAdvent(doc({ claimed: true }), now).status, "ok");
+  assert.equal(G.readAdvent(doc({ input: { value: "1", disabled: false } }), now).status, "action");
+  assert.equal(G.readAdvent(doc({ input: { value: "1", disabled: true } }), now).status, "unknown");
+  assert.throws(() => G.readAdvent({ querySelectorAll: () => [] }, now), /kompletný/);
+  assert.equal(G.readAdvent(doc({}), Date.parse("2026-12-25T10:00:00Z")).status, "ok");
+});
 test("NN market reads actual table with planet types and ignores non-NN offers", () => {
   assert.deepEqual(G.readMarketOffers(marketDoc([
     { planet: "CHKL-8843-28", type: "Asteroid" },
@@ -243,6 +257,7 @@ test("one explicit refresh checks all pages; history errors never replace casino
   let badHistory = false;
   let badRanking = false;
   let synced = 0;
+  let calendarTime = Date.parse("2026-11-04T12:00:00Z");
   const store = {
     "sgo-gist-config": { id: "a".repeat(32), token: "test-token" },
     "sgo-lottery-history": [{ at: "2026-11-04T02:00", numbers: [1, 2, 3, 4, 5, 6] }]
@@ -252,7 +267,7 @@ test("one explicit refresh checks all pages; history errors never replace casino
     rankingContainer,
     storage: { get: async key => store[key], set: async (key, state) => { saved[key] = structuredClone(state); } },
     syncHistory: async (config, history) => { synced++; return history; },
-    log() {}, canEdit: () => true,
+    log() {}, canEdit: () => true, calendarNow: () => calendarTime,
     getDocument: async url => {
       requests.push(url);
       maxActive = Math.max(maxActive, ++active);
@@ -267,7 +282,9 @@ test("one explicit refresh checks all pages; history errors never replace casino
       ]).querySelectorAll("tr") : url.includes("jak=102") ? targetDoc("Odyssean", "2 025 108", []).querySelectorAll("tr") : [];
       return {
         querySelector: selector => badRanking ? null : rankingDoc().querySelector(selector),
-        querySelectorAll: selector => selector === "tr" ? targetRows : [],
+        querySelectorAll: selector => selector === "tr" ? targetRows :
+          selector === "#home ul.doors > li" && url.includes("akce=advent") ?
+            Array.from({ length: 24 }, (_, i) => ({ querySelector: s => i === 0 && s === ".doorway .adventPln" ? {} : null })) : [],
         body: { cloneNode: () => ({ querySelectorAll: () => [] }) },
         createTreeWalker: () => {
           let read = false;
@@ -325,9 +342,17 @@ test("one explicit refresh checks all pages; history errors never replace casino
   assert.equal(synced, 2, "cached history still synchronizes after draw parsing fails");
   assert.equal(saved["sgo-lottery-history"].length, 2, "stored history is preserved");
   assert.match(container.querySelector("#sgo-guardian-status").textContent, /Časť kontroly zlyhala/);
+  calendarTime = Date.parse("2026-12-01T10:00:00Z");
+  await container.querySelector("#sgo-guardian-refresh").listeners.click();
+  assert.match(requests.at(-1), /akce=advent/);
+  assert.equal(saved["sgo-guardian"].advent.status, "ok");
+  assert.equal(container.querySelector("#sgo-guardian-items").children.at(-1).href, "game.php?page=prehled&akce=advent");
+  calendarTime = Date.parse("2027-01-01T10:00:00Z");
+  guardian.render();
+  assert.equal(container.querySelector("#sgo-guardian-items").children.length, 6);
   fail = true;
   await container.querySelector("#sgo-guardian-refresh").listeners.click();
-  assert.equal(requests.length, 15, "network failure stops the sequence");
+  assert.equal(requests.length, 23, "network failure stops the sequence");
   assert.equal(saved["sgo-guardian"].bonus.status, "unknown");
   assert.match(saved["sgo-guardian"].bonus.error, /Offline/);
 });

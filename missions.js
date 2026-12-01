@@ -64,6 +64,15 @@
     }
     return [...ids];
   }
+  function availableTeamIds(doc) {
+    const rows = [...doc.querySelectorAll(".sg-tym-radek")];
+    if (!rows.length) throw new Error("Nenašiel som prehľad taktických tímov.");
+    return rows.filter(row => !row.classList.contains("na-misi")).map(row => {
+      const id = row.querySelector(".sg-toggle-btn")?.getAttribute("data-tym-id");
+      if (!/^\d+$/.test(id || "")) throw new Error("Nerozpoznaný dostupný tím.");
+      return id;
+    });
+  }
   function memberActions(doc, id) {
     const scripts = [...doc.querySelectorAll("script")].map(script => script.textContent).join("\n");
     const identity = /\bconst\s+clenId\s*=\s*(\d+)\s*;/.exec(scripts);
@@ -72,10 +81,85 @@
     const random = doc.querySelector(".sg-random-xp-btn");
     return { heal: Boolean(heal && !heal.disabled), random: Boolean(random && !random.disabled && /^trenovatRandom\(/.test(random.getAttribute("onclick") || "")) };
   }
+  function shipUrl(extra = {}) {
+    const url = new URL("game.php", location.href);
+    url.search = new URLSearchParams({ page: "jednotky", akce: "kosmicke-lode", p: "mise", ...extra });
+    return url.href;
+  }
+  function shipMissions(doc) {
+    const rows = [...doc.querySelectorAll("table.table tr[onclick]")];
+    if (!rows.length) throw new Error("Nenašiel som zoznam lodných misií.");
+    const missions = rows.map(row => {
+      const match = /[?&]mission=(\d+)&lod=\d+/.exec(row.getAttribute("onclick") || "");
+      const cells = [...row.cells];
+      if (!match || cells.length !== 5) throw new Error("Nerozpoznaná lodná misia.");
+      const rewards = [...cells[4].querySelectorAll("img")].map(img => clean(img.getAttribute("title"))).filter(Boolean);
+      if (!clean(cells[0].textContent) || !rewards.length) throw new Error("Nerozpoznaná lodná misia.");
+      return { id: match[1], name: clean(cells[0].textContent), level: clean(cells[1].textContent),
+        duration: clean(cells[2].textContent), damage: clean(cells[3].textContent), rewards };
+    });
+    if (new Set(missions.map(m => m.id)).size !== missions.length) throw new Error("Duplicitné lodné misie.");
+    return missions;
+  }
+  function availableShips(doc) {
+    const screen = doc.querySelector(".prvni-screen");
+    if (!screen) {
+      if (/Nemáte k dispozici žádnou volnou loď/.test(doc.querySelector("#upgrady")?.textContent || "")) return [];
+      throw new Error("Nenašiel som hangár lodných misií.");
+    }
+    const ships = [...screen.querySelectorAll('select[name="moje-lod"] option')].filter(o => o.value !== "0").map(o => {
+      const match = /^(.*?)\s*\(L:\s*\d+\)$/.exec(clean(o.textContent));
+      if (!/^\d+$/.test(o.value) || !match || !match[1]) throw new Error("Nerozpoznaná loď v hangári.");
+      return { id: o.value, name: match[1] };
+    });
+    const selected = screen.querySelector('input[type="hidden"][name="moje-lod"]');
+    const name = clean(screen.querySelector('span[style*="font-weight: bold"]')?.textContent);
+    if (name) {
+      const links = [...doc.querySelectorAll("table.table tr[onclick]")].map(row => /[?&]mission=\d+&lod=(\d+)/.exec(row.getAttribute("onclick") || "")?.[1]).filter(Boolean);
+      const id = selected?.value || links[0];
+      if (!/^\d+$/.test(id || "") || links.some(link => link !== id)) throw new Error("Nerozpoznaná vybraná loď.");
+      ships.push({ id, name });
+    } else if (selected) {
+      throw new Error("Nerozpoznaná vybraná loď.");
+    }
+    if (new Set(ships.map(s => s.id)).size !== ships.length || new Set(ships.map(s => s.name)).size !== ships.length) {
+      throw new Error("Lode nemajú jednoznačnú identitu; over ich v hre.");
+    }
+    return ships;
+  }
+  function shipDetail(doc, missionId, shipId) {
+    const priceRow = [...doc.querySelectorAll("tr")].find(row => row.querySelector('img[title="Cena mise"]'));
+    const cell = priceRow?.cells?.[1];
+    if (!cell) throw new Error("Nerozpoznaná cena lodnej misie.");
+    const icons = [...cell.childNodes].filter(node => node.nodeType === 1 && node.tagName === "IMG");
+    if (!icons.length || icons.some(icon => !clean(icon.getAttribute("title") || icon.getAttribute("alt")))) throw new Error("Nerozpoznaná mena ceny lodnej misie.");
+    const price = clean([...cell.childNodes].map(node => node.nodeType === 1 && node.tagName === "IMG" ?
+      ` ${node.getAttribute("title") || node.getAttribute("alt") || ""} ` : node.textContent).join(""));
+    if (!price || !/\d/.test(price)) throw new Error("Nerozpoznaná cena lodnej misie.");
+    const button = doc.querySelector('form button[name="send"]');
+    if (!button) return { price, available: false };
+    const form = button.closest("form");
+    const url = new URL(form.getAttribute("action"), location.href);
+    if (form.method.toLowerCase() !== "post" || url.origin !== location.origin || !["/game.php", "/www/game.php"].includes(url.pathname) ||
+        url.searchParams.get("page") !== "jednotky" || url.searchParams.get("akce") !== "kosmicke-lode" ||
+        url.searchParams.get("p") !== "mise" || url.searchParams.get("mission") !== missionId || url.searchParams.get("lod") !== shipId ||
+        form.querySelector('input[name="id-lodi"]')?.value !== shipId || form.querySelector('input[name="mise"]')?.value !== missionId ||
+        button.value !== "Odeslat" || button.disabled) throw new Error("Nerozpoznaný formulár vyslania lode.");
+    return { price, available: true, url: url.href };
+  }
+  function shipSent(doc, ship, mission) {
+    const rows = [...doc.querySelectorAll("#probihajici-mise tr")];
+    return rows.some(row => {
+      const cells = [...row.cells];
+      return cells.length >= 3 && clean(cells[0].textContent) === ship.name &&
+        new RegExp(`^Mise č\\.${mission.id}(?:\\s|$)`).test(clean(cells[2].textContent)) &&
+        clean(cells[2].textContent).includes(mission.name);
+    });
+  }
   function mount(container, { getDocument, canEdit, delay = ms => new Promise(resolve => setTimeout(resolve, ms)), random = Math.random, post = fetch }) {
     container.innerHTML = `<div class="sgo-missions">
       <div class="sgo-missions-intro">
-        <div><span class="sgo-eyebrow">TAKTICKÝ TÍM</span><h2>Misie</h2></div>
+        <div><span class="sgo-eyebrow">TÍMY A LODE</span><h2>Misie</h2></div>
         <span class="sgo-missions-badge">Ručné spustenie</span>
       </div>
       <section class="sgo-missions-card" aria-labelledby="sgo-missions-prepare-title">
@@ -88,8 +172,18 @@
         <p class="sgo-missions-warning">Misie môžu spotrebovať suroviny. Agresívna taktika zvyšuje riziko zranenia a smrti.</p>
         <button type="button" id="sgo-missions-send" class="sgo-missions-button">Vyslať tímy</button>
       </section>
+      <section class="sgo-missions-card" aria-labelledby="sgo-ships-title">
+        <div class="sgo-missions-card-heading"><span class="sgo-missions-number" aria-hidden="true">03</span><div><h3 id="sgo-ships-title">Lodné misie</h3><p>Načítaj misie, odmeny a cenu pre každú voľnú loď.</p></div></div>
+        <p class="sgo-missions-warning">Loď sa môže poškodiť alebo zničiť. Vojenský sprievod sa nekupuje.</p>
+        <button type="button" id="sgo-ships-load" class="sgo-missions-button">Načítať lodné misie</button>
+        <label class="sgo-ships-choice" for="sgo-ships-mission">Misia</label>
+        <select id="sgo-ships-mission" disabled><option value="">Najprv načítaj misie</option></select>
+        <div id="sgo-ships-info" class="sgo-ships-info"></div>
+        <button type="button" id="sgo-ships-send" class="sgo-missions-button" disabled>Vyslať všetky dostupné lode</button>
+      </section>
       <section class="sgo-missions-progress" aria-labelledby="sgo-missions-progress-title">
         <div class="sgo-missions-progress-heading"><h3 id="sgo-missions-progress-title">Priebeh</h3><button type="button" id="sgo-missions-stop" disabled>Zastaviť</button></div>
+        <p id="sgo-missions-progress-count" class="sgo-missions-progress-count"></p>
         <p id="sgo-missions-status" role="status">Pripravené na spustenie.</p>
         <div id="sgo-missions-pending" hidden><p>Výsledok poslednej akcie nie je istý. Over ho v hre pred pokračovaním.</p><button type="button" id="sgo-missions-ack">Overil som stav v hre</button></div>
         <div class="sgo-missions-log-heading"><strong>Denník</strong><span>Aktuálna relácia</span></div>
@@ -99,6 +193,7 @@
     const $ = selector => container.querySelector(selector);
     let working = false;
     let stopped = false;
+    let shipOptions = [];
     function lines() {
       const value = JSON.parse(sessionStorage.getItem(LOG_KEY) || "[]");
       if (!Array.isArray(value) || value.some(x => typeof x !== "string")) throw new Error("Denník misií je poškodený.");
@@ -109,6 +204,9 @@
       $("#sgo-missions-pending").hidden = !sessionStorage.getItem(PENDING_KEY);
       $("#sgo-missions-prepare").disabled = working;
       $("#sgo-missions-send").disabled = working;
+      $("#sgo-ships-load").disabled = working;
+      $("#sgo-ships-mission").disabled = working || !shipOptions.length;
+      $("#sgo-ships-send").disabled = working || !shipOptions.some(option => option.id === $("#sgo-ships-mission").value);
       $("#sgo-missions-stop").disabled = !working;
     }
     function log(text) {
@@ -147,7 +245,8 @@
       log("Načítavam členov tímov, ktoré nie sú na misii.");
       const ids = memberIds(await getDocument(gameUrl("stanka")));
       log(`Na kontrolu: ${ids.length} členov.`);
-      for (const id of ids) {
+      for (const [index, id] of ids.entries()) {
+        $("#sgo-missions-progress-count").textContent = `Príprava členov: ${index + 1} / ${ids.length}`;
         await pause();
         const doc = await getDocument(gameUrl("clen-detail", { clen_id: id }));
         const options = memberActions(doc, id);
@@ -161,29 +260,40 @@
           await action("trenovat_za_xp.php", { clen_id: id, random: "1" }, `Člen ${id}, náhodné XP`);
         }
       }
+      $("#sgo-missions-progress-count").textContent = `Príprava členov: ${ids.length} / ${ids.length}`;
       log("Kontrola členov dokončená.");
     }
     async function dispatch() {
+      log("Načítavam dostupné tímy.");
+      const available = new Set(availableTeamIds(await getDocument(gameUrl("stanka"))));
+      $("#sgo-missions-progress-count").textContent = `Vyslané tímy: 0 / ${available.size}`;
+      if (!available.size) { log("Žiadny tím nie je voľný; misie netreba prehľadávať."); return; }
       log("Načítavam dostupné misie.");
       const missions = missionList(await getDocument(gameUrl("mise")));
       log(`Nájdených ${missions.length} misií; planéty majú prednosť.`);
       const sent = new Set();
-      for (const mission of missions) {
+      for (const [index, mission] of missions.entries()) {
+        if (sent.size === available.size) break;
+        $("#sgo-missions-progress-count").textContent = `Vyslané tímy: ${sent.size} / ${available.size} · misia ${index + 1} / ${missions.length}`;
         await pause();
         log(`Kontrolujem ${mission.name}${mission.planet ? " · možná planéta" : ""}${mission.price ? ` · cena ${mission.price}` : ""}.`);
         let doc = await getDocument(gameUrl("mise_detail", { id: mission.id }));
         if (!doc.querySelector("#btnOdeslat")) { log(`${mission.name}: vyslanie nie je dostupné, preskakujem.`); continue; }
         let teams = missionTeams(doc, mission.id);
-        if (!teams.some(team => team.available && !sent.has(team.id))) log(`${mission.name}: žiadny ďalší dostupný tím.`);
-        for (const team of teams.filter(t => t.available && t.score <= 100)) log(`${mission.name}: ${team.name} má ${team.score} %, nevysielam.`);
+        if (!teams.some(team => available.has(team.id) && team.available && !sent.has(team.id))) log(`${mission.name}: žiadny ďalší dostupný tím.`);
+        for (const team of teams.filter(t => available.has(t.id) && t.available && t.score <= 100)) log(`${mission.name}: ${team.name} má ${team.score} %, nevysielam.`);
         while (!stopped) {
-          const team = teams.find(t => t.available && t.score > 100 && !sent.has(t.id));
+          const team = teams.find(t => available.has(t.id) && t.available && t.score > 100 && !sent.has(t.id));
           if (!team) break;
           const tactic = chooseTactic(mission.category, team.score);
           if (!doc.querySelector(`.sg-taktika[data-taktika="${tactic.value}"]`)) throw new Error(`${mission.name}: taktika ${tactic.label} nie je v detaile dostupná.`);
           await pause();
-          if (await action("odeslat_na_misi.php", { tym_id: team.id, mise_id: mission.id, taktika: tactic.value }, `${team.name} → ${mission.name} (${team.score} %) · taktika ${tactic.label}${mission.planet ? " · planéta" : ""}${mission.price ? ` · cena ${mission.price}` : ""}`)) sent.add(team.id);
+          if (await action("odeslat_na_misi.php", { tym_id: team.id, mise_id: mission.id, taktika: tactic.value }, `${team.name} → ${mission.name} (${team.score} %) · taktika ${tactic.label}${mission.planet ? " · planéta" : ""}${mission.price ? ` · cena ${mission.price}` : ""}`)) {
+            sent.add(team.id);
+            $("#sgo-missions-progress-count").textContent = `Vyslané tímy: ${sent.size} / ${available.size} · misia ${index + 1} / ${missions.length}`;
+          }
           else break;
+          if (sent.size === available.size) break;
           await pause();
           doc = await getDocument(gameUrl("mise_detail", { id: mission.id }));
           if (!doc.querySelector("#btnOdeslat")) break;
@@ -192,6 +302,97 @@
       }
       if (stopped) throw new Error("Zastavené používateľom.");
       log(`Prehľad misií dokončený. Vyslaných tímov: ${sent.size}.`);
+    }
+    function renderShipInfo() {
+      const option = shipOptions.find(item => item.id === $("#sgo-ships-mission").value);
+      $("#sgo-ships-info").textContent = option ? [
+        `Odmeny: ${option.rewards.join(", ")}`,
+        `Úroveň ${option.level} · ${option.duration} h · poškodenie ${option.damage}`,
+        ...option.ships.map(ship => `${ship.name}: ${ship.price}${ship.available ? "" : " · misia nedostupná"}`)
+      ].join("\n") : "";
+      draw();
+    }
+    async function loadShips() {
+      shipOptions = [];
+      const select = $("#sgo-ships-mission");
+      select.replaceChildren();
+      const placeholder = document.createElement("option");
+      placeholder.value = ""; placeholder.textContent = "Vyber misiu";
+      select.append(placeholder);
+      renderShipInfo();
+      log("Načítavam hangár a lodné misie.");
+      const doc = await getDocument(shipUrl());
+      const ships = availableShips(doc);
+      if (!ships.length) { log("V hangári nie je žiadna voľná loď."); return; }
+      const missions = shipMissions(doc);
+      const options = [];
+      let completed = 0;
+      const total = missions.length * ships.length;
+      for (const mission of missions) {
+        const prices = [];
+        for (const ship of ships) {
+          $("#sgo-missions-progress-count").textContent = `Načítanie cien: ${completed} / ${total}`;
+          await pause();
+          const detail = shipDetail(await getDocument(shipUrl({ mission: mission.id, lod: ship.id })), mission.id, ship.id);
+          prices.push({ ...ship, ...detail });
+          completed++;
+        }
+        options.push({ ...mission, ships: prices });
+        log(`${mission.name}: ceny načítané pre ${prices.length} lodí.`);
+      }
+      $("#sgo-missions-progress-count").textContent = `Načítanie cien: ${completed} / ${total}`;
+      shipOptions = options;
+      for (const mission of options) {
+        const item = document.createElement("option");
+        item.value = mission.id; item.textContent = mission.name;
+        select.append(item);
+      }
+      log(`Načítaných ${missions.length} lodných misií a ${ships.length} lodí. Vyber misiu.`);
+      renderShipInfo();
+    }
+    async function dispatchShips() {
+      const mission = shipOptions.find(item => item.id === $("#sgo-ships-mission").value);
+      if (!mission) throw new Error("Najprv načítaj a vyber lodnú misiu.");
+      const overview = await getDocument(shipUrl());
+      const current = availableShips(overview);
+      if (current.length !== mission.ships.length || current.some(ship => !mission.ships.some(old => old.id === ship.id && old.name === ship.name))) {
+        throw new Error("Zoznam voľných lodí sa zmenil. Znovu načítaj misie a ceny.");
+      }
+      let sent = 0;
+      for (const [index, ship] of mission.ships.entries()) {
+        $("#sgo-missions-progress-count").textContent = `Lode: ${index + 1} / ${mission.ships.length} · vyslané ${sent}`;
+        await pause();
+        const doc = await getDocument(shipUrl({ mission: mission.id, lod: ship.id }));
+        const detail = shipDetail(doc, mission.id, ship.id);
+        if (detail.price !== ship.price) throw new Error(`${ship.name}: cena sa zmenila. Znovu načítaj misie a ceny.`);
+        if (detail.available !== ship.available) throw new Error(`${ship.name}: dostupnosť misie sa zmenila. Znovu načítaj misie a ceny.`);
+        if (!detail.available) { log(`${ship.name}: misia nie je dostupná, preskakujem.`); continue; }
+        if ([...doc.querySelectorAll("#probihajici-mise tr")].some(row => clean(row.cells?.[0]?.textContent) === ship.name)) {
+          throw new Error(`${ship.name}: loď s týmto menom je už na misii; over stav v hre.`);
+        }
+        await pause();
+        const description = `${ship.name} → ${mission.name} · ${detail.price}`;
+        sessionStorage.setItem(PENDING_KEY, JSON.stringify({ description, at: Date.now() }));
+        log(`Odosielam: ${description}.`);
+        try {
+          const response = await post(detail.url, { method: "POST", credentials: "same-origin", cache: "no-store",
+            body: new URLSearchParams({ "id-lodi": ship.id, mise: mission.id, send: "Odeslat" }) });
+          const url = new URL(response.url);
+          if (!response.ok || url.origin !== location.origin || !["/game.php", "/www/game.php"].includes(url.pathname)) throw new Error(`Neplatná odpoveď HTTP ${response.status}`);
+          const result = new DOMParser().parseFromString(await response.text(), "text/html");
+          if (result.querySelector('input[type="password"]') || !shipSent(result, ship, mission)) throw new Error("Hra nepotvrdila loď medzi prebiehajúcimi misiami");
+        } catch (error) {
+          throw new Error(`${description}: výsledok nie je istý (${error.message}). Over stav v hre.`);
+        }
+        sessionStorage.removeItem(PENDING_KEY);
+        sent++;
+        log(`${description}: vyslanie potvrdené.`);
+      }
+      if (stopped) throw new Error("Zastavené používateľom.");
+      $("#sgo-missions-progress-count").textContent = `Lode: ${mission.ships.length} / ${mission.ships.length} · vyslané ${sent}`;
+      shipOptions = [];
+      renderShipInfo();
+      log(`Lodné misie dokončené. Vyslaných lodí: ${sent}. Pred ďalším vyslaním načítaj misie znova.`);
     }
     async function run(task) {
       if (working) return;
@@ -203,6 +404,9 @@
     }
     $("#sgo-missions-prepare").addEventListener("click", () => run(prepare));
     $("#sgo-missions-send").addEventListener("click", () => run(dispatch));
+    $("#sgo-ships-load").addEventListener("click", () => run(loadShips));
+    $("#sgo-ships-send").addEventListener("click", () => run(dispatchShips));
+    $("#sgo-ships-mission").addEventListener("change", renderShipInfo);
     $("#sgo-missions-stop").addEventListener("click", () => { stopped = true; log("Zastavenie po dokončení aktuálnej požiadavky."); });
     $("#sgo-missions-ack").addEventListener("click", () => {
       if (working) return;
@@ -212,7 +416,7 @@
     draw();
     return { get isWorking() { return working; } };
   }
-  const api = { missionList, missionTeams, memberIds, memberActions, chooseTactic, mount };
+  const api = { missionList, missionTeams, memberIds, availableTeamIds, memberActions, chooseTactic, shipMissions, availableShips, shipDetail, shipSent, mount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SGOMissions = api;
 })(globalThis);

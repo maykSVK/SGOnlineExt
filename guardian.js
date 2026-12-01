@@ -4,6 +4,7 @@
   const L = typeof module !== "undefined" && module.exports ? require("./lottery.js") : root.SGOLottery;
   const routes = {
     bonus: "game.php?page=prehled&akce=denniBonus",
+    advent: "game.php?page=prehled&akce=advent",
     casino: "game.php?page=obchod&s=6",
     nn: "game.php?page=posta&s=4",
     ranking: "game.php?page=vesmir&jak=hraci",
@@ -252,6 +253,20 @@
   function gameDay(time) {
     return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(time));
   }
+  function isAdventMonth(now = Date.now()) {
+    return gameDay(now).slice(5, 7) === "12";
+  }
+  function readAdvent(doc, now = Date.now()) {
+    const day = Number(gameDay(now).slice(-2));
+    if (day > 24) return { status: "ok", text: "Adventný kalendár skončil" };
+    const doors = [...doc.querySelectorAll("#home ul.doors > li")];
+    if (doors.length !== 24) throw new Error("Nenašiel som kompletný adventný kalendár.");
+    const door = doors[day - 1];
+    const input = door.querySelector('input[name="getByDay"]');
+    if (input && input.value === String(day) && !input.disabled) return { status: "action", text: "Dnešná odmena čaká na vyzdvihnutie" };
+    if (!input && door.querySelector(".doorway .adventPln")) return { status: "ok", text: "Dnešná odmena vyzdvihnutá" };
+    return { status: "unknown", text: "Stav dnešnej odmeny neznámy" };
+  }
   function displayState(key, entry, now = Date.now()) {
     if (!entry?.status || !entry.time) return { status: "unknown", text: "Neznáme" };
     if (key === "nn" && entry.date && entry.start && entry.end) {
@@ -284,7 +299,7 @@
     return { source: "", view: { status: "unknown", text: "Neznáme · nevieme kedy bude NN" } };
   }
   function mount(container, { getDocument, log, canEdit, storage, rankingContainer, syncHistory = L.sync,
-      navigate = url => location.assign(url), revealGame = () => {}, delayFn = nnWatchDelay }) {
+      navigate = url => location.assign(url), revealGame = () => {}, delayFn = nnWatchDelay, calendarNow = () => Date.now() }) {
     container.innerHTML = `<div class="sgo-watch-heading"><strong>Prehľad</strong><button type="button" id="sgo-guardian-refresh">Aktualizovať</button></div>
       <div id="sgo-guardian-items"></div>
       <div id="sgo-casino-actions" class="sgo-casino-actions" hidden>
@@ -363,7 +378,9 @@
     }
     function render() {
       $("#sgo-guardian-items").replaceChildren();
-      for (const [key, title] of [["bonus", "Denný bonus"], ["casino", "Herňa"], ["nn", "NN"], ["vala", "Vala"], ["odyssean", "Odyssean"], ["runner", "Runner"]]) {
+      const items = [["bonus", "Denný bonus"], ["casino", "Herňa"], ["nn", "NN"], ["vala", "Vala"], ["odyssean", "Odyssean"], ["runner", "Runner"]];
+      if (isAdventMonth(calendarNow())) items.push(["advent", "Advent"]);
+      for (const [key, title] of items) {
         const view = displayState(key, state[key]);
         const row = document.createElement("a");
         row.className = "sgo-watch-row"; row.href = key === "nn" ? nnDestination : routes[key]; row.dataset.status = view.status; row.dataset.key = key;
@@ -552,11 +569,13 @@
         await ready;
         if (!restored) throw new Error("Uložené údaje sa nepodarilo načítať.");
         if (!canEdit()) throw new Error("Najprv zastav útoky a počkaj na dokončenie operácie.");
-        for (const [key, read] of [["bonus", readBonus], ["casino", readCasino], ["nn", readNN],
+        const checks = [["bonus", readBonus], ["casino", readCasino], ["nn", readNN],
           ["ranking", (_text, doc) => readRanking(doc)], ["vala", (_text, doc) => readTarget(doc, "vala")],
-          ["odyssean", (_text, doc) => readTarget(doc, "odyssean")], ["runner", (_text, doc) => readRunner(doc)]]) {
+          ["odyssean", (_text, doc) => readTarget(doc, "odyssean")], ["runner", (_text, doc) => readRunner(doc)]];
+        if (isAdventMonth(calendarNow())) checks.push(["advent", (_text, doc) => readAdvent(doc, calendarNow())]);
+        for (const [key, read] of checks) {
           if (!canEdit()) throw new Error("Prebieha iná operácia. Kontrola zastavená.");
-          $("#sgo-guardian-status").textContent = `Kontrolujem ${{ bonus: "bonus", casino: "Herňu", nn: "NN", ranking: "TOP 3", vala: "Valu", odyssean: "Odysseana", runner: "Runnera" }[key]}…`;
+          $("#sgo-guardian-status").textContent = `Kontrolujem ${{ bonus: "bonus", casino: "Herňu", nn: "NN", ranking: "TOP 3", vala: "Valu", odyssean: "Odysseana", runner: "Runnera", advent: "Advent" }[key]}…`;
           let doc;
           try { doc = await getDocument(new URL(routes[key], location.href).href); }
           catch (error) {
@@ -769,7 +788,7 @@
   }
   const api = {
     pageText, readBonus, readCasino, readNN, readRanking, readTarget, readRunner,
-    isPlanetMarket, readMarketOffers, localNNState, chooseNNState, readNNHistory, timeOnDay, nnWatchDelay, showNNAlert, displayState, mount
+    isPlanetMarket, readMarketOffers, localNNState, chooseNNState, readNNHistory, timeOnDay, nnWatchDelay, showNNAlert, displayState, isAdventMonth, readAdvent, mount
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SGOGuardian = api;

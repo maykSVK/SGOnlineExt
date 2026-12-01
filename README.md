@@ -60,6 +60,9 @@ ulozi stav s casom kontroly a zaloguje vysledky. Chyba citania jednej kontroly
 nezablokuje ostatne; chyba nacitania, prihlasenia alebo overenia zastavi
 postup bez automatickeho opakovania. Chyba historie nezmeni rozpoznany stav
 stavky a nepreskoci NN. Zachovana lokalna historia sa moze stale synchronizovat.
+V decembri sa navyse skontroluje adventny kalendar a zobrazi sa, ci je dnesna
+odmena vybrata alebo dostupna. Kontrola odmenu nevybera; nerozpoznany stav
+oznaci ako neznamy. Po 24. decembri uvadza, ze kalendar skoncil.
 Udaje bonusu z ineho dna, stavky starsie ako sest hodin a stavy Valy/Odysseana
 starsie ako hodinu su oznacene ako
 nezname; nejde o zivy stav. Okno NN sa prehodnocuje lokalne kazdych 10 sekund
@@ -295,6 +298,16 @@ misii; v hre musi byt aktivny filter **Vsechny**. Hra moze za vyslanie
 uctovat suroviny. Dostupnu cenu zobrazuje v denniku; zisk planety nie je
 zaruceny. Medzi krokmi su kratke premenlive pauzy, ktore nezarucuju sulad
 s pravidlami hry ani ochranu pred detekciou.
+Pred prehladavanim misii overi volne timy a skonci po vyslani posledneho.
+Panel zobrazuje priebeh kontroly clenov aj pocet vyslanych timov.
+
+V karte **Lodne misie** nacitanie postupne precita dostupne misie, odmeny
+a ceny pre jednotlive volne lode. Po vybere misie sa tieto udaje zobrazia
+v paneli. Tlacidlo vysle volne lode, pre ktore hra poskytuje formular;
+ostatne zaznamena a preskoci. Pred vyslanim znovu overi zoznam lodi a cenu;
+pri zmene treba nacitat udaje znovu. Lode sa mozu poskodit alebo znicit.
+Vojensky sprievod sa automaticky nekupuje. Nacitanie cen vyzaduje jednu
+poziadavku pre kazdu kombinaciu lode a misie; priebeh je zobrazeny v paneli.
 
 Dennik zostava iba v aktualnej relacii prehliadaca. **Zastaviť** zabrani
 dalsim krokom, ale neprerusi uz odoslanu poziadavku. Ak odpoved na akciu
