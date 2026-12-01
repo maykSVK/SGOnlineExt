@@ -138,6 +138,8 @@
 #sgo-addon .sgo-ship-mission + .sgo-ship-mission { border-top: 1px solid #33475e; }
 #sgo-addon .sgo-ship-mission strong { color: #b0f4e3; overflow-wrap: anywhere; }
 #sgo-addon .sgo-ship-mission-details { display: block; margin-top: 3px; color: #b7c8d9; white-space: pre-wrap; overflow-wrap: anywhere; }
+#sgo-addon .sgo-ship-rewards { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 4px; color: #b7c8d9; }
+#sgo-addon .sgo-ship-rewards img { display: inline-block; width: 18px; height: 18px; object-fit: contain; }
 #sgo-addon .sgo-missions-progress-heading, #sgo-addon .sgo-missions-log-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #sgo-addon #sgo-missions-stop { padding: 5px 9px; border-color: #ff9a8944; background: #ff9a8910; color: #ffb1a3; font-size: 11px; }
 #sgo-addon #sgo-missions-status { margin: 7px 0 0; color: #b7c8d9; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }

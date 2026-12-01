@@ -144,10 +144,10 @@ test("no available team avoids scanning missions", async t => {
 });
 
 function shipFixture({ price = "100", sendable = true, active = [], resources = null, shipA = "Loď A", missionId = "10" } = {}) {
-  const image = title => element({ attributes: { title } });
+  const image = (title, src) => element({ attributes: { title, src } });
   const row = element({ attributes: { onclick: `location.href='game.php?page=jednotky&akce=kosmicke-lode&p=mise&mission=${missionId}&lod=1#mise-top';` },
     cells: [{ textContent: "Misia A" }, { textContent: "1" }, { textContent: "2" }, { textContent: "4% - 8%" },
-      { querySelectorAll: () => [image("Můžete nalézt planetu"), image("Zásoby neutronia")] }] });
+      { querySelectorAll: () => [image("Můžete nalézt planetu", "./img/stavby/pl.png"), image("Zásoby neutronia", "./img/ne.png")] }] });
   const screen = {
     querySelectorAll: () => [{ value: "0" }, { value: "2", textContent: "Loď B (L: 3)" }],
     querySelector: selector => selector.startsWith("input") ? { value: "1" } : { textContent: shipA }
@@ -175,7 +175,15 @@ test("ship parsers include selected ship, rewards, costs and exact active missio
   const doc = shipFixture();
   assert.deepEqual(M.availableShips(doc), [{ id: "2", name: "Loď B" }, { id: "1", name: "Loď A" }]);
   const mission = M.shipMissions(doc)[0];
-  assert.deepEqual(mission.rewards, ["Můžete nalézt planetu", "Zásoby neutronia"]);
+  assert.deepEqual(mission.rewards, [
+    { title: "Můžete nalézt planetu", src: "https://stargame-online.cz/img/stavby/pl.png" },
+    { title: "Zásoby neutronia", src: "https://stargame-online.cz/img/ne.png" }
+  ]);
+  const invalid = shipFixture();
+  invalid.querySelectorAll("table.table tr[onclick]")[0].cells[4].querySelectorAll = () => [
+    element({ attributes: { title: "Odmena", src: "https://example.com/icon.png" } })
+  ];
+  assert.throws(() => M.shipMissions(invalid), /adresa ikony/);
   assert.equal(M.shipDetail(doc.detail("1"), "10", "1").price, "100 Naqiton");
   assert.equal(M.shipDetail(shipFixture({ resources: [["100", "Naqiton"], ["20", "Kredit"], ["3", "Neutronium"]] }).detail("1"), "10", "1").price,
     "100 Naqiton 20 Kredit 3 Neutronium");
@@ -198,9 +206,12 @@ test("ship dispatch verifies each response and blocks ambiguous results without 
   globalThis.DOMParser = class { parseFromString() { return shipFixture(); } };
   await ui.get("#sgo-ships-load").listeners.click();
   selectShipMission(ui);
-  const details = ui.get("#sgo-ships-list-missions").children[0].children[1].children[1].textContent;
-  assert.match(details, /Loď A: 100 Naqiton/);
-  assert.match(details, /Můžete nalézt planetu/);
+  const details = ui.get("#sgo-ships-list-missions").children[0].children[1].children;
+  assert.match(details[3].textContent, /Loď A: 100 Naqiton/);
+  assert.equal(details[2].children[1].src, "https://stargame-online.cz/img/stavby/pl.png");
+  assert.equal(details[2].children[1].alt, "Můžete nalézt planetu");
+  assert.equal(details[2].children[1].title, "Můžete nalézt planetu");
+  assert.equal(details[2].children[2].alt, "Zásoby neutronia");
   await ui.get("#sgo-ships-send").listeners.click();
   assert.equal(posts, 1);
   assert.ok(ui.storage.has("sgo-missions-pending"));

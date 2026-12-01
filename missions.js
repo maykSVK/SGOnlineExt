@@ -93,7 +93,14 @@
       const match = /[?&]mission=(\d+)&lod=\d+/.exec(row.getAttribute("onclick") || "");
       const cells = [...row.cells];
       if (!match || cells.length !== 5) throw new Error("Nerozpoznaná lodná misia.");
-      const rewards = [...cells[4].querySelectorAll("img")].map(img => clean(img.getAttribute("title"))).filter(Boolean);
+      const rewards = [...cells[4].querySelectorAll("img")].map(img => {
+        const title = clean(img.getAttribute("title"));
+        const src = img.getAttribute("src");
+        if (!title || !src) throw new Error("Nerozpoznaná ikona odmeny lodnej misie.");
+        const url = new URL(src, location.href);
+        if (url.origin !== location.origin || !/^https?:$/.test(url.protocol)) throw new Error("Nerozpoznaná adresa ikony odmeny.");
+        return { title, src: url.href };
+      });
       if (!clean(cells[0].textContent) || !rewards.length) throw new Error("Nerozpoznaná lodná misia.");
       return { id: match[1], name: clean(cells[0].textContent), level: clean(cells[1].textContent),
         duration: clean(cells[2].textContent), damage: clean(cells[3].textContent), rewards };
@@ -367,8 +374,21 @@
         details.className = "sgo-ship-mission-details";
         const prices = mission.ships.filter(ship => selectedShips.has(ship.id)).map(ship =>
           `${ship.name}: ${ship.available ? ship.price : "nedostupná"}`);
-        details.textContent = `Level ${mission.level} · ${mission.duration} h · Poškodenie ${mission.damage}\nOdmeny: ${mission.rewards.join(", ")}\n${prices.join(" · ")}`;
-        info.append(title, details); label.append(radio, info); list.append(label);
+        details.textContent = `Level ${mission.level} · ${mission.duration} h · Poškodenie ${mission.damage}`;
+        const rewards = document.createElement("span");
+        rewards.className = "sgo-ship-rewards";
+        const rewardLabel = document.createElement("span");
+        rewardLabel.textContent = "Odmeny:";
+        rewards.append(rewardLabel);
+        for (const reward of mission.rewards) {
+          const icon = document.createElement("img");
+          icon.src = reward.src; icon.alt = reward.title; icon.title = reward.title;
+          rewards.append(icon);
+        }
+        const cost = document.createElement("span");
+        cost.className = "sgo-ship-mission-details";
+        cost.textContent = prices.join(" · ");
+        info.append(title, details, rewards, cost); label.append(radio, info); list.append(label);
       }
       draw();
     }

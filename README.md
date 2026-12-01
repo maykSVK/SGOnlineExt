@@ -306,6 +306,7 @@ odmeny a ceny pre jednotlive volne lode. Panel upozorni na prazdne hangare
 a zobrazi aj lode na misii. Z volnych lodi su predvolene vybrane vsetky
 okrem Startera; ich vyber mozno zmenit. Prehlad zobrazuje parametre, odmeny
 a ceny len tych misii, ktore su dostupne aspon jednej vybranej lodi.
+Odmeny zobrazuje ikonami hry; ich nazvy su v popise ikon.
 Tlacidlo vysle vybrane volne lode, pre ktore hra poskytuje formular;
 ostatne zaznamena a preskoci. Pred vyslanim znovu overi zoznam lodi a cenu;
 pri zmene treba nacitat udaje znovu. Lode sa mozu poskodit alebo znicit.
