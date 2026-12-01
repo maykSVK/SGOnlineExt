@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         StarGame pomocnik
 // @namespace    https://github.com/maykSVK/SGOnlineExt
-// @version      0.7.2
+// @version      0.7.3
 // @description  StarGame helper for army, planet readiness and other game features.
 // @homepageURL  https://github.com/maykSVK/SGOnlineExt
 // @match        https://stargame-online.cz/www/game.php*
@@ -4247,6 +4247,20 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     if (new Set(missions.map(m => m.id)).size !== missions.length) throw new Error("Duplicitné lodné misie.");
     return missions;
   }
+  function shipMissionCandidates(doc, shipId, missions) {
+    const rows = [...doc.querySelectorAll("table.table tr[onclick]")];
+    const candidates = new Map();
+    for (const row of rows) {
+      const match = /[?&]mission=(\d+)&lod=(\d+)/.exec(row.getAttribute("onclick") || "");
+      if (!match || match[2] !== shipId || candidates.has(match[1])) throw new Error(`Nerozpoznaný zoznam misií pre loď ${shipId}.`);
+      const color = (row.style?.color || "").toLowerCase();
+      candidates.set(match[1], color !== "red");
+    }
+    if (candidates.size !== missions.length || missions.some(mission => !candidates.has(mission.id))) {
+      throw new Error(`Zoznam misií pre loď ${shipId} sa zmenil. Načítaj ho znova.`);
+    }
+    return candidates;
+  }
   function availableShips(doc) {
     const screen = doc.querySelector(".prvni-screen");
     if (!screen) {
@@ -4542,22 +4556,44 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       if (!ships.length) { log("V hangári nie je žiadna voľná loď."); return; }
       $("#sgo-ships-list-missions").textContent = "Načítavam dostupnosť a ceny misií…";
       const missions = shipMissions(doc);
-      const options = [];
+      const options = missions.map(mission => ({ ...mission, ships: [] }));
       let completed = 0;
-      const total = missions.length * ships.length;
-      for (const mission of missions) {
-        const prices = [];
-        for (const ship of ships) {
-          $("#sgo-missions-progress-count").textContent = `Načítanie cien: ${completed} / ${total}`;
+      const candidatesByShip = [];
+      const currentId = /[?&]mission=\d+&lod=(\d+)/.exec(doc.querySelector("table.table tr[onclick]")?.getAttribute("onclick") || "")?.[1];
+      if (!currentId || !ships.some(ship => ship.id === currentId)) throw new Error("Nerozpoznaná loď v prehľade misií.");
+      const currentCandidates = shipMissionCandidates(doc, currentId, missions);
+      const firstMission = missions.find(mission => currentCandidates.get(mission.id)) || missions[0];
+      for (const [index, ship] of ships.entries()) {
+        $("#sgo-missions-progress-count").textContent = `Prehľad dostupnosti lodí: ${index + 1} / ${ships.length}`;
+        if (ship.id === currentId) {
+          candidatesByShip.push({ ship, candidates: currentCandidates, firstDetail: null });
+        } else {
           await pause();
-          const detail = shipDetail(await getDocument(shipUrl({ mission: mission.id, lod: ship.id })), mission.id, ship.id);
-          prices.push({ ...ship, ...detail });
+          const shipDoc = await getDocument(shipUrl({ mission: firstMission.id, lod: ship.id }));
+          const candidates = shipMissionCandidates(shipDoc, ship.id, missions);
+          const firstDetail = candidates.get(firstMission.id) ? shipDetail(shipDoc, firstMission.id, ship.id) : null;
+          candidatesByShip.push({ ship, candidates, firstDetail });
+        }
+      }
+      const total = candidatesByShip.reduce((sum, item) => sum + [...item.candidates.values()].filter(Boolean).length, 0);
+      for (const { ship, candidates, firstDetail } of candidatesByShip) {
+        for (const mission of options) {
+          if (!candidates.get(mission.id)) {
+            mission.ships.push({ ...ship, price: null, available: false, excludedByGame: true });
+            continue;
+          }
+          $("#sgo-missions-progress-count").textContent = `Overenie cien pre lode: ${completed} / ${total}`;
+          let detail = mission.id === firstMission.id ? firstDetail : null;
+          if (!detail) {
+            await pause();
+            detail = shipDetail(await getDocument(shipUrl({ mission: mission.id, lod: ship.id })), mission.id, ship.id);
+          }
+          mission.ships.push({ ...ship, ...detail });
           completed++;
         }
-        options.push({ ...mission, ships: prices });
-        log(`${mission.name}: ceny načítané pre ${prices.length} lodí.`);
+        log(`${ship.name}: overených ${[...candidates.values()].filter(Boolean).length} dostupných kandidátov.`);
       }
-      $("#sgo-missions-progress-count").textContent = `Načítanie cien: ${completed} / ${total}`;
+      $("#sgo-missions-progress-count").textContent = `Overenie cien pre lode: ${completed} / ${total}`;
       shipOptions = options;
       const visible = options.filter(option => option.ships.some(ship => selectedShips.has(ship.id) && ship.available)).length;
       log(`Pre vybrané lode je dostupných ${visible} misií. Vyber misiu.`);
@@ -4575,6 +4611,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       const chosen = mission.ships.filter(ship => selectedShips.has(ship.id));
       for (const [index, ship] of chosen.entries()) {
         $("#sgo-missions-progress-count").textContent = `Lode: ${index + 1} / ${chosen.length} · vyslané ${sent}`;
+        if (ship.excludedByGame) { log(`${ship.name}: misia nie je dostupná, preskakujem.`); continue; }
         await pause();
         const doc = await getDocument(shipUrl({ mission: mission.id, lod: ship.id }));
         const detail = shipDetail(doc, mission.id, ship.id);
@@ -4629,7 +4666,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     draw();
     return { get isWorking() { return working; } };
   }
-  const api = { missionList, missionTeams, memberIds, availableTeamIds, memberActions, chooseTactic, shipMissions, availableShips, dockShips, shipDetail, shipSent, mount };
+  const api = { missionList, missionTeams, memberIds, availableTeamIds, memberActions, chooseTactic, shipMissions, shipMissionCandidates, availableShips, dockShips, shipDetail, shipSent, mount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SGOMissions = api;
 })(globalThis);

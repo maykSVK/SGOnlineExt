@@ -309,8 +309,13 @@ a ceny len tych misii, ktore su dostupne aspon jednej vybranej lodi.
 Tlacidlo vysle vybrane volne lode, pre ktore hra poskytuje formular;
 ostatne zaznamena a preskoci. Pred vyslanim znovu overi zoznam lodi a cenu;
 pri zmene treba nacitat udaje znovu. Lode sa mozu poskodit alebo znicit.
-Vojensky sprievod sa automaticky nekupuje. Nacitanie cen vyzaduje jednu
-poziadavku pre kazdu kombinaciu lode a misie; priebeh je zobrazeny v paneli.
+Vojensky sprievod sa automaticky nekupuje. Pre kazdu volnu lod sa nacita
+jej zoznam misii a cena sa overuje len pri riadkoch, ktore hra neoznacila
+cervenou. Zoznam pre jednu lod sa opakovane pouzije z prveho nacitania a
+pri ostatnych sa spoji s nacitanim prveho detailu. Ceny sa ulozia do pamate
+panelu; vyber lodí a misie nevyvola dalsie poziadavky. Pred vyslanim sa
+formular, cena a dostupnost znovu overuju. Priebeh ukazuje pocet overenych
+cien, nie pocet roznych misii.
 
 Dennik zostava iba v aktualnej relacii prehliadaca. **Zastaviť** zabrani
 dalsim krokom, ale neprerusi uz odoslanu poziadavku. Ak odpoved na akciu
