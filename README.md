@@ -308,8 +308,9 @@ V karte **Lodne misie** nacitanie precita doky a postupne precita misie,
 odmeny a ceny pre jednotlive volne lode. Panel upozorni na prazdne hangare
 a zobrazi aj lode na misii. Z volnych lodi su predvolene vybrane vsetky
 okrem Startera; ich vyber mozno zmenit. Prehlad zobrazuje parametre a odmeny
-len tych misii, ktore su dostupne aspon jednej vybranej lodi. Ceny sa
-v prehlade nezobrazuju, ale kontroluju sa a uvadzaju v denniku pri vyslani.
+len tych misii, ktore su dostupne aspon jednej vybranej lodi. Cena za lod
+je zobrazena so surovinovymi ikonami hry; rozdielne ceny maju uvedene lode.
+Ceny sa pri vyslani kontroluju a uvadzaju v denniku.
 Odmeny zobrazuje ikonami hry; ich nazvy su v popise ikon.
 Tlacidlo vysle vybrane volne lode, pre ktore hra poskytuje formular;
 ostatne zaznamena a preskoci. Pred vyslanim znovu overi zoznam lodi a cenu;

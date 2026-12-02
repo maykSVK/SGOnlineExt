@@ -184,8 +184,17 @@
     const price = clean([...cell.childNodes].map(node => node.nodeType === 1 && node.tagName === "IMG" ?
       ` ${node.getAttribute("title") || node.getAttribute("alt") || ""} ` : node.textContent).join(""));
     if (!price || !/\d/.test(price)) throw new Error("Nerozpoznaná cena lodnej misie.");
+    const priceParts = [...cell.childNodes].map(node => {
+      if (node.nodeType !== 1 || node.tagName !== "IMG") return { text: node.textContent };
+      const title = clean(node.getAttribute("title") || node.getAttribute("alt"));
+      const src = node.getAttribute("src");
+      if (!src) throw new Error("Nerozpoznaná ikona ceny lodnej misie.");
+      const url = new URL(src, location.href);
+      if (url.origin !== location.origin || !/^https?:$/.test(url.protocol)) throw new Error("Nerozpoznaná adresa ikony ceny.");
+      return { title, src: url.href, className: node.getAttribute("class") || "" };
+    });
     const button = doc.querySelector('form button[name="send"]');
-    if (!button) return { price, available: false };
+    if (!button) return { price, priceParts, available: false };
     const form = button.closest("form");
     const url = new URL(form.getAttribute("action"), location.href);
     if (form.method.toLowerCase() !== "post" || url.origin !== location.origin || !["/game.php", "/www/game.php"].includes(url.pathname) ||
@@ -193,7 +202,7 @@
         url.searchParams.get("p") !== "mise" || url.searchParams.get("mission") !== missionId || url.searchParams.get("lod") !== shipId ||
         form.querySelector('input[name="id-lodi"]')?.value !== shipId || form.querySelector('input[name="mise"]')?.value !== missionId ||
         button.value !== "Odeslat" || button.disabled) throw new Error("Nerozpoznaný formulár vyslania lode.");
-    return { price, available: true, url: url.href };
+    return { price, priceParts, available: true, url: url.href };
   }
   function shipSent(doc, ship, mission) {
     const rows = [...doc.querySelectorAll("#probihajici-mise tr")];
@@ -395,6 +404,32 @@
           rewards.append(icon);
         }
         info.append(title, details, rewards);
+        const priceGroups = new Map();
+        for (const ship of selected.filter(item => item.available)) {
+          const key = JSON.stringify(ship.priceParts);
+          if (!priceGroups.has(key)) priceGroups.set(key, { parts: ship.priceParts, names: [] });
+          priceGroups.get(key).names.push(ship.name);
+        }
+        for (const group of priceGroups.values()) {
+          const cost = document.createElement("span");
+          cost.className = "sgo-ship-cost";
+          const costLabel = document.createElement("span");
+          costLabel.textContent = priceGroups.size === 1 ? "Cena za loď:" : `${group.names.join(", ")}:`;
+          cost.append(costLabel);
+          for (const part of group.parts) {
+            if (part.src) {
+              const icon = document.createElement("img");
+              icon.src = part.src; icon.alt = part.title; icon.title = part.title;
+              icon.className = part.className;
+              cost.append(icon);
+            } else {
+              const text = document.createElement("span");
+              text.textContent = part.text;
+              cost.append(text);
+            }
+          }
+          info.append(cost);
+        }
         if (available < selected.length) {
           const availability = document.createElement("span");
           availability.className = "sgo-ship-mission-details";

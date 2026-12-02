@@ -143,7 +143,7 @@ test("no available team avoids scanning missions", async t => {
   assert.match(ui.get("#sgo-missions-log").textContent, /Žiadny tím nie je voľný/);
 });
 
-function shipFixture({ price = "100", sendable = true, active = [], resources = null, shipA = "Loď A", missionId = "10" } = {}) {
+function shipFixture({ price = "100", sendable = true, active = [], resources = null, shipA = "Loď A", missionId = "10", iconSrc = null } = {}) {
   const image = (title, src) => element({ attributes: { title, src } });
   const row = element({ attributes: { onclick: `location.href='game.php?page=jednotky&akce=kosmicke-lode&p=mise&mission=${missionId}&lod=1#mise-top';` },
     cells: [{ textContent: "Misia A" }, { textContent: "1" }, { textContent: "2" }, { textContent: "4% - 8%" },
@@ -153,8 +153,10 @@ function shipFixture({ price = "100", sendable = true, active = [], resources = 
     querySelector: selector => selector.startsWith("input") ? { value: "1" } : { textContent: shipA }
   };
   const url = `https://stargame-online.cz/www/game.php?page=jednotky&akce=kosmicke-lode&p=mise&mission=${missionId}&lod=1`;
+  const iconPaths = { Naqiton: "./img/nq.png", Kredit: "./img/k.png", Neutronium: "./img/ne.png" };
   const costNodes = (resources || [[price, "Naqiton"]]).flatMap(([amount, title]) =>
-    [{ nodeType: 3, textContent: amount }, { nodeType: 1, tagName: "IMG", getAttribute: () => title }]);
+    [{ nodeType: 3, textContent: amount }, { nodeType: 1, tagName: "IMG",
+      getAttribute: key => ({ title, alt: title, src: iconSrc ?? iconPaths[title] ?? "./img/unknown.png", class: "img-posun" })[key] ?? null }]);
   const priceRow = { cells: [{}, { childNodes: costNodes }],
     querySelector: () => ({}) };
   const activeRows = active.map(([name, id, mission]) => ({ cells: [{ textContent: name }, {}, { textContent: `Mise č.${id} ${mission}` }] }));
@@ -185,8 +187,11 @@ test("ship parsers include selected ship, rewards, costs and exact active missio
   ];
   assert.throws(() => M.shipMissions(invalid), /adresa ikony/);
   assert.equal(M.shipDetail(doc.detail("1"), "10", "1").price, "100 Naqiton");
-  assert.equal(M.shipDetail(shipFixture({ resources: [["100", "Naqiton"], ["20", "Kredit"], ["3", "Neutronium"]] }).detail("1"), "10", "1").price,
-    "100 Naqiton 20 Kredit 3 Neutronium");
+  const threeCosts = M.shipDetail(shipFixture({ resources: [["100", "Naqiton"], ["20", "Kredit"], ["3", "Neutronium"]] }).detail("1"), "10", "1");
+  assert.equal(threeCosts.price, "100 Naqiton 20 Kredit 3 Neutronium");
+  assert.deepEqual(threeCosts.priceParts.filter(part => part.src).map(part => part.title), ["Naqiton", "Kredit", "Neutronium"]);
+  assert.throws(() => M.shipDetail(shipFixture({ iconSrc: "https://example.com/icon.png" }).detail("1"), "10", "1"), /adresa ikony/);
+  assert.throws(() => M.shipDetail(shipFixture({ iconSrc: "" }).detail("1"), "10", "1"), /ikona ceny/);
   assert.throws(() => M.shipDetail(shipFixture({ resources: [["100", ""]] }).detail("1"), "10", "1"), /mena/);
   assert.equal(M.shipDetail(shipFixture({ sendable: false }).detail("1"), "10", "1").available, false);
   assert.throws(() => M.shipDetail(doc.detail("1"), "10", "2"), /formulár/);
@@ -207,7 +212,11 @@ test("ship dispatch verifies each response and blocks ambiguous results without 
   await ui.get("#sgo-ships-load").listeners.click();
   selectShipMission(ui);
   const details = ui.get("#sgo-ships-list-missions").children[0].children[1].children;
-  assert.equal(details.length, 3, "the overview does not display per-ship prices");
+  assert.equal(details.length, 4);
+  assert.equal(details[3].children[0].textContent, "Cena za loď:");
+  assert.equal(details[3].children[1].textContent, "100");
+  assert.equal(details[3].children[2].src, "https://stargame-online.cz/img/nq.png");
+  assert.equal(details[3].children[2].alt, "Naqiton");
   assert.equal(details[2].children[1].src, "https://stargame-online.cz/img/stavby/pl.png");
   assert.equal(details[2].children[1].alt, "Můžete nalézt planetu");
   assert.equal(details[2].children[1].title, "Můžete nalézt planetu");
@@ -231,6 +240,32 @@ test("changed ship mission costs stop dispatch before posting", async t => {
   assert.equal(posts, 0);
   assert.match(ui.get("#sgo-missions-log").textContent, /cena sa zmenila/);
 });
+test("mission prices show game icons and separate different selected ship costs", async t => {
+  const initial = shipFixture();
+  let requests = 0;
+  const docs = shipDocs(initial, id => shipFixture({ resources: id === "1" ?
+    [["52 664 995", "Naqiton"], [", 3", "Neutronium"]] :
+    [["400", "Naqiton"], [", 20", "Kredit"]] }).detail(id));
+  const ui = setup(t, async url => { requests++; return docs(url); }, async () => { throw new Error("Unexpected POST"); });
+  await ui.get("#sgo-ships-load").listeners.click();
+  let details = ui.get("#sgo-ships-list-missions").children[0].children[1].children;
+  assert.equal(details.length, 5);
+  assert.equal(details[3].children[0].textContent, "Loď B:");
+  assert.equal(details[3].children[1].textContent, "400");
+  assert.equal(details[3].children[2].title, "Naqiton");
+  assert.equal(details[3].children[4].src, "https://stargame-online.cz/img/k.png");
+  assert.equal(details[4].children[0].textContent, "Loď A:");
+  assert.equal(details[4].children[1].textContent, "52 664 995");
+  assert.equal(details[4].children[3].textContent, ", 3");
+  assert.equal(details[4].children[4].title, "Neutronium");
+  const before = requests;
+  const checkbox = ui.get("#sgo-ships-list").children[1].children[0];
+  checkbox.checked = false; checkbox.listeners.change();
+  details = ui.get("#sgo-ships-list-missions").children[0].children[1].children;
+  assert.equal(details.length, 4);
+  assert.equal(details[3].children[0].textContent, "Cena za loď:");
+  assert.equal(requests, before);
+});
 test("ship dispatch skips unavailable ships and confirms a successful dispatch", async t => {
   const posts = [];
   const initial = shipFixture();
@@ -240,7 +275,7 @@ test("ship dispatch skips unavailable ships and confirms a successful dispatch",
   });
   globalThis.DOMParser = class { parseFromString() { return shipFixture({ active: [["Loď A", "10", "Misia A"]] }); } };
   await ui.get("#sgo-ships-load").listeners.click();
-  assert.match(ui.get("#sgo-ships-list-missions").children[0].children[1].children[3].textContent, /1 z 2 vybraných lodí/);
+  assert.match(ui.get("#sgo-ships-list-missions").children[0].children[1].children[4].textContent, /1 z 2 vybraných lodí/);
   selectShipMission(ui);
   await ui.get("#sgo-ships-send").listeners.click();
   assert.deepEqual(posts, [{ "id-lodi": "1", mise: "10", send: "Odeslat" }]);
