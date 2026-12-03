@@ -166,7 +166,7 @@ neaktualnost. Neuspesne obnovenie ponecha predchadzajuce data.
 Prehlad obsahuje vlastne univerzaly oproti cielu 10 000, planety s deficitom cielovej
 obrany a prijate spionazne zaznamy za poslednych 24 hodin. V rozbalovacej casti
 **Nastavenia obrany** sa ukladaju minima na planetu (predvolene 200 SDI a 500 BS).
-Ulozenie ihned prepocita zobrazeny deficit aj predvyplnenie stavby; nastavenia
+Ulozenie ihned prepocita zobrazeny deficit; nastavenia
 zostavaju zachovane po obnoveni stranky.
 Ak R.armada nie je dostupna alebo sa jej pocty nedaju precitat, kontrola armady
 sa preskoci s upozornenim a zaznamom v logu. Planety, utoky a premenovanie
@@ -187,26 +187,23 @@ Zvyraznene tlacidlo **Premenovat** ihned odosle zmenu cez formular
 **Planety > Sprava**, bez dalsieho potvrdenia. Pred odoslanim overi hraca,
 vlastnictvo, povodny nazov a volnost navrhu; po odoslani overi novy nazov.
 Povodny a novy nazov aj vybavene utoky sa ulozia lokalne. Po premenovani sa
-pri rovnakych utokoch a obrannych dierach zobrazi **Premenovane**, nie dalsia
+pri rovnakych utokoch a spionazach zobrazi **Premenovane**, nie dalsia
 akcia. Novy utok na novy nazov planety umozni dalsie premenovanie.
 Pri strate odpovede je vysledok oznaceny ako neisty a addon zmenu neposiela
 znova; tlacidlo **Obnovit** overi stav podla aktualneho nazvu.
-Rovnake **Premenovat** je dostupne aj pri planetach pod cielom obrany
-a pri vsetkych prijatych utokoch (vratane ZHN), ktore uvadzaju presny nazov
-planety zo zoznamu vlastnych planet. Ak utok neuvadza planetu, ponukne sa
+Rovnake **Premenovat** je dostupne aj pri vsetkych prijatych utokoch (vratane
+ZHN), ktore uvadzaju presny nazov planety zo zoznamu vlastnych planet. Ak utok neuvadza planetu, ponukne sa
 rucny vyber vlastnej planety; addon ciel nehada. Nevlastnena planeta bez
 zhody sa nepremenuje.
 Kazdy zoznam pouziva rovnaky unikatny navrh nazvu pre danu planetu.
 
-Tlacidla **Predvyplnit** otvoria nativny formular hry a nastavia iba pocet
-univerzalov na presun z RA alebo deficit obrany na vybranej planete. Deficit
-miest sa predvyplni iba vtedy, ak ho hra v zozname planét zobrazi. Nic sa
-neodosiela automaticky; pred odoslanim skontroluj planetu, pocty aj cenu.
-Prehlad planet neposkytuje maximum miest na kazdej planete, preto sa tato
-hodnota zobrazi ako nezname a addon nevypocitava ani nepredvyplna ich deficit.
+Tlacidlo na presun univerzalov z RA iba predvyplni nativny formular a vyzaduje
+rucne potvrdenie v hre. Prehlad planet neposkytuje maximum miest na kazdej
+planete, preto sa tato hodnota niekedy zobrazi ako nezname.
 Sekcia nevybera ani nespusta utoky na inych hracov.
 
-**Zaplatat** pri planete alebo **Zaplatat vsetky diery** priamo odosle zmeny:
+**Zaplatat** pri planete alebo **Zaplatat vsetky diery** nad zoznamom
+odosle zmeny:
 najprv premenuje vybrane planety, potom na nich dostavia chybajuce mesta.
 Nasledne pouzije hernu hromadnu akciu na naplnenie **vsetkych** planet
 nezamestnanymi z vlastnych ponuk a dostavia chybajuce SDI a BS podla minim
@@ -223,7 +220,7 @@ moze umoznit opakovanie akcie. Suvisiace operacie su v tej istej karte
 blokovane pocas zaplatania; Web Locks chrania pred subeznym zaplatanim,
 premenovanim a hromadnou dostavbou v inej karte. Nepouzivaj sucasne ine
 herne okna na presun obyvatelov alebo zmenu opravovanych planet.
-**Predvyplnit** a presun armady nadalej vyzaduju rucne potvrdenie v hre.
+Presun armady nadalej vyzaduje rucne potvrdenie v hre.
 
 #### Premenovanie planet
 

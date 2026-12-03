@@ -343,9 +343,6 @@
       <div id="sgo-war-status" class="sgo-war-status" role="status">Zatiaľ neobnovené.</div>
       <section class="sgo-war-card"><strong>Univerzály</strong><div id="sgo-war-army"></div></section>
       <section class="sgo-war-card"><strong>Obrana planét</strong><div id="sgo-war-defense-summary"></div>
-        <div class="sgo-war-repair-tools"><button type="button" id="sgo-war-repair-all" disabled>Zaplátať všetky diery</button>
-        <button type="button" id="sgo-war-repair-stop" hidden>Zastaviť</button>
-        <button type="button" id="sgo-war-repair-clear" hidden>Potvrdil som kontrolu</button></div>
         <p class="sgo-note">Premenuje vybrané planéty, dostavia mestá, naplní všetky planéty z vlastných ponúk a postaví chýbajúcu obranu; podľa potreby búra výrobne.</p>
         <details class="sgo-watch-settings"><summary>Nastavenia obrany</summary>
           <div class="sgo-war-defense-settings">
@@ -353,8 +350,11 @@
             <label>Minimum BS<input id="sgo-war-bs-target" type="number" min="0" step="1"></label>
             <button type="button" id="sgo-war-defense-save">Uložiť</button>
           </div>
-          <p class="sgo-note">Minimá na každej planéte; zmena ihneď prepočíta prehľad aj predvyplnenie.</p>
+          <p class="sgo-note">Minimá na každej planéte; zmena ihneď prepočíta prehľad.</p>
         </details>
+        <div class="sgo-war-repair-tools"><button type="button" id="sgo-war-repair-all" disabled>Zaplátať všetky diery</button>
+        <button type="button" id="sgo-war-repair-stop" hidden>Zastaviť</button>
+        <button type="button" id="sgo-war-repair-clear" hidden>Potvrdil som kontrolu</button></div>
         <div class="sgo-war-table-scroll"><table class="sgo-war-table"><thead><tr><th>Planéta</th><th>Mestá</th><th>SDI</th><th>BS</th><th>Chýba</th><th></th></tr></thead><tbody id="sgo-war-planets"></tbody></table></div>
       </section>
       <section class="sgo-war-card"><strong>Prijaté špionáže · 24 h</strong>
@@ -436,8 +436,10 @@
     }
 
     function render() {
+      const deficient = planets.filter(p => p.cityDeficit > 0 || p.sdiDeficit || p.bsDeficit);
+      $("#sgo-war-repair-all").textContent = `Zaplátať všetky diery (${deficient.length})`;
       $("#sgo-war-repair-all").disabled = repairing || checking || renaming || !historyReady ||
-        !!repairPending || !planets.some(p => p.cityDeficit > 0 || p.sdiDeficit || p.bsDeficit);
+        !!repairPending || !deficient.length;
       $("#sgo-war-repair-stop").hidden = !repairing;
       $("#sgo-war-repair-clear").hidden = !repairPending || repairing;
       const armyTarget = $("#sgo-war-army");
@@ -473,7 +475,6 @@
       const body = $("#sgo-war-planets");
       body.replaceChildren();
       if (planets.length) {
-        const deficient = planets.filter(planet => planet.cityDeficit > 0 || planet.sdiDeficit || planet.bsDeficit);
         summary.textContent = `${planets.length} planét · ${deficient.length} pod cieľom`;
         for (const planet of deficient) {
           const row = container.ownerDocument.createElement("tr");
@@ -490,13 +491,6 @@
             row.append(cell);
           }
           const actionCell = container.ownerDocument.createElement("td");
-          const needs = [
-            planet.cityDeficit > 0 ? `${planet.cityDeficit} miest` : "",
-            planet.sdiDeficit > 0 ? `${planet.sdiDeficit} SDI` : "",
-            planet.bsDeficit > 0 ? `${planet.bsDeficit} BS` : ""
-          ].filter(Boolean).join(", ");
-          actionCell.append(button("Predvyplniť", `Predvyplní ${needs} pre ${planet.name}; nič neodošle.`, () => preparePlanet(planet)));
-          actionCell.append(renameButton(planet));
           const repair = button("Zaplátať", `Premenuje ${planet.name}, doplní mestá, obyvateľov a obranu.`, () => repairPlanets([planet]));
           repair.disabled = repairing || checking || renaming || !historyReady || !!repairPending;
           actionCell.append(repair);
@@ -627,6 +621,7 @@
       }
       checking = true;
       $("#sgo-war-refresh").disabled = true;
+      render();
       status("Načítavam armádu, planéty a denník útokov…");
       try {
         if (!await ready) throw new Error("Nastavenia obrany sa nepodarilo načítať; obnov stránku.");
@@ -683,7 +678,6 @@
         attacks = nextAttacks;
         lastUpdated = updated;
         renameSuggestions.clear();
-        render();
         const fresh = newSpyIds.size;
         status(`Obnovené ${new Date(lastUpdated).toLocaleTimeString("sk-SK")}${fresh ? ` · ${fresh} nová špionáž` : ""}${armyError ? " · kontrola armády preskočená" : ""}.`);
         log(`Vojna: prehľad obnovený; ${planets.length} planét, ${attacks.length} útokov na teba, ${fresh} nových špionáží.`);
@@ -693,6 +687,7 @@
       } finally {
         checking = false;
         $("#sgo-war-refresh").disabled = false;
+        render();
       }
     }
 
@@ -844,39 +839,6 @@
         try { await storage.set(ARMY_DRAFT_KEY, null); }
         catch (cleanupError) { message += `; nepodarilo sa zrušiť čakajúci návrh: ${cleanupError.message}`; }
         status(`Predvyplnenie armády zlyhalo: ${message}`, true);
-      }
-    }
-
-    async function preparePlanet(planet) {
-      if (renaming || repairing) {
-        status("Počkaj na dokončenie premenovania.", true);
-        return;
-      }
-      if (!canEdit()) return;
-      const draft = {
-        planetId: planet.id,
-        cities: planet.cityDeficit,
-        sdi: planet.sdiDeficit,
-        bs: planet.bsDeficit,
-        createdAt: Date.now()
-      };
-      try {
-        const url = gameUrl({ page: "planety" });
-        await storage.set(PLANET_DRAFT_KEY, draft);
-        if (new URL(location.href).searchParams.get("page") === "planety") {
-          applyPlanetDraft(document, draft);
-          await storage.set(PLANET_DRAFT_KEY, null);
-          status(`Formulár pre ${planet.name} je predvyplnený; skontroluj ho a odošli ručne.`);
-          log(`Vojna: predvyplnený formulár obrany planéty ${planet.name}; odoslanie čaká na používateľa.`);
-        } else {
-          log(`Vojna: otvorenie stavby planéty ${planet.name} na predvyplnenie obrany.`);
-          await navigate(url);
-        }
-      } catch (error) {
-        let message = error.message;
-        try { await storage.set(PLANET_DRAFT_KEY, null); }
-        catch (cleanupError) { message += `; nepodarilo sa zrušiť čakajúci návrh: ${cleanupError.message}`; }
-        status(`Predvyplnenie obrany zlyhalo: ${message}`, true);
       }
     }
 

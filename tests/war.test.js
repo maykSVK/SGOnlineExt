@@ -331,13 +331,12 @@ function warContainer(nativeDoc = { forms: [] }) {
   return container;
 }
 
-test("defense settings persist, recalculate existing planets and prefill only configured deficits", async t => {
+test("defense settings persist and repair controls follow refresh and pending state", async t => {
   const oldLocation = globalThis.location;
   globalThis.location = { href: "https://game.test/game.php?page=vesmir" };
   t.after(() => { if (oldLocation === undefined) delete globalThis.location; else globalThis.location = oldLocation; });
   const saved = new Map();
   let writeFails = false;
-  let destination;
   let requests = 0;
   let networkFails = false;
   let armyFailure = "";
@@ -354,7 +353,7 @@ test("defense settings persist, recalculate existing planets and prefill only co
     { textContent: "AAFM-1234-56", getAttribute: () => "game.php?page=planety&planeta=2" });
   const options = {
     log: message => logs.push(message),
-    storage, navigate: async url => { destination = url; },
+    storage,
     getDocument: async url => {
       if (networkFails) throw new Error("Offline");
       requests++;
@@ -391,19 +390,21 @@ test("defense settings persist, recalculate existing planets and prefill only co
   assert.deepEqual(saved.get("sgo-war-defense-settings"), { sdi: 250, bs: 600 });
   const defenseRow = container.querySelector("#sgo-war-planets").children[0];
   assert.equal(defenseRow.children[4].textContent, "SDI 50 · BS 100");
-  assert.equal(defenseRow.children[5].children[1].textContent, "Premenovať");
-  assert.equal(defenseRow.children[5].children[2].textContent, "Zaplátať");
+  assert.deepEqual(defenseRow.children[5].children.map(child => child.textContent), ["Zaplátať"]);
+  assert.equal(container.querySelector("#sgo-war-repair-all").textContent, "Zaplátať všetky diery (1)");
   assert.equal(container.querySelector("#sgo-war-repair-all").disabled, false);
-  await defenseRow.children[5].children[0].listeners.click();
-  assert.match(destination, /page=planety$/);
-  assert.deepEqual(
-    { sdi: saved.get("sgo-war-planet-draft").sdi, bs: saved.get("sgo-war-planet-draft").bs },
-    { sdi: 50, bs: 100 }
-  );
+  const refreshing = war.refresh();
+  assert.equal(container.querySelector("#sgo-war-repair-all").disabled, true, "repair is disabled during refresh");
+  assert.equal(container.querySelector("#sgo-war-planets").children[0].children[5].children[0].disabled, true);
+  await refreshing;
+  assert.equal(container.querySelector("#sgo-war-repair-all").disabled, false, "bulk repair is enabled after refresh");
+  assert.equal(container.querySelector("#sgo-war-planets").children[0].children[5].children[0].disabled, false,
+    "planet repair is enabled after refresh");
+  const requestsAfterRefresh = requests;
   const reloaded = warContainer();
   const next = W.mount(reloaded, options);
   await next.ready;
-  assert.equal(requests, initialRequests, "navigation restores the complete snapshot without game requests");
+  assert.equal(requests, requestsAfterRefresh, "navigation restores the complete snapshot without game requests");
   assert.match(reloaded.querySelector("#sgo-war-status").textContent, /Uložený prehľad/);
   assert.equal(reloaded.querySelector("#sgo-war-sdi-target").value, "250");
   assert.equal(reloaded.querySelector("#sgo-war-bs-target").value, "600");
@@ -412,8 +413,19 @@ test("defense settings persist, recalculate existing planets and prefill only co
   await next.refresh();
   assert.match(reloaded.querySelector("#sgo-war-status").textContent, /Offline/);
   assert.equal(reloaded.querySelector("#sgo-war-defense-summary").textContent, "1 planét · 1 pod cieľom");
+  assert.equal(reloaded.querySelector("#sgo-war-repair-all").disabled, false, "failed refresh releases the repair controls");
+  assert.equal(reloaded.querySelector("#sgo-war-planets").children[0].children[5].children[0].disabled, false);
   assert.equal(saved.get("sgo-war-snapshot").planets.length, 1, "failed refresh preserves persisted snapshot");
   networkFails = false;
+  saved.set("sgo-war-repair-pending", { kind: "defense", details: "Neoverená stavba", time: Date.now() });
+  const pendingContainer = warContainer();
+  const pendingWar = W.mount(pendingContainer, options);
+  await pendingWar.ready;
+  await pendingWar.refresh();
+  assert.equal(pendingContainer.querySelector("#sgo-war-repair-all").disabled, true, "pending action still blocks bulk repair");
+  assert.equal(pendingContainer.querySelector("#sgo-war-planets").children[0].children[5].children[0].disabled, true,
+    "pending action still blocks planet repair");
+  saved.delete("sgo-war-repair-pending");
   for (const failure of ["parser", "network"]) {
     armyFailure = failure;
     await next.refresh();
@@ -427,7 +439,7 @@ test("defense settings persist, recalculate existing planets and prefill only co
     await W.mount(restoredContainer, options).ready;
     assert.equal(requests, requestCount);
     assert.match(restoredContainer.querySelector("#sgo-war-army").children[0].textContent, /Stav armády je neznámy/);
-    assert.equal(restoredContainer.querySelector("#sgo-war-planets").children[0].children[5].children[1].textContent, "Premenovať");
+    assert.equal(restoredContainer.querySelector("#sgo-war-planets").children[0].children[5].children[0].textContent, "Zaplátať");
   }
   assert.ok(logs.some(message => /kontrola armády preskočená: Army HTTP 403/.test(message)));
   armyFailure = "";
@@ -594,9 +606,9 @@ test("direct rename is verified, persisted across navigation and re-enabled only
   const action = spyRows[0].children.at(-1);
   const name = action.children[0].textContent.replace("Nový názov: ", "");
   assert.match(name, /^[A-Z]{4}-\d{4}-\d{2}$/);
-  const defenseRename = container.querySelector("#sgo-war-planets").children[0].children[5].children[1];
-  assert.equal(defenseRename.className, "sgo-war-rename-button");
-  await defenseRename.listeners.click();
+  const attackRename = attacks[3].children[2].children[0];
+  assert.equal(attackRename.className, "sgo-war-rename-button");
+  await attackRename.listeners.click();
   assert.equal(submits, 1);
   assert.equal(currentName, name);
   assert.equal(saved.get("sgo-war-snapshot").army, null, "renaming remains available without army");
@@ -640,7 +652,7 @@ test("direct rename is verified, persisted across navigation and re-enabled only
   await restored.refresh();
   assert.equal(saved.get("sgo-war-renames").at(-1).state, "done", "refresh reconciles lost response by current name");
   assert.match(next.querySelector("#sgo-war-attacks").children[0].children[2].children[0].textContent, /Premenované/);
-  assert.match(next.querySelector("#sgo-war-planets").children[0].children[5].children[1].textContent, /Premenované/);
+  assert.deepEqual(next.querySelector("#sgo-war-planets").children[0].children[5].children.map(child => child.textContent), ["Zaplátať"]);
   failPost = false;
   const unnamed = next.querySelector("#sgo-war-attacks").children[3].children[2];
   assert.equal(unnamed.children[0].value, "");
@@ -660,7 +672,8 @@ test("direct rename refuses stale ownership, wrong player, corrupt history and f
     const snapshot = {
       ownerName: "mayk", army: { own: 10000, race: 20000, deficit: 0, target: 10000 },
       planets: [{ id: "2", name: "AAFM-1234-56", cities: 20, maxCities: null, cityDeficit: null, sdi: 0, bs: 500 }],
-      spies: [], attacks: [], lastUpdated: Date.now(), newSpyIds: []
+      spies: [], attacks: [{ id: "attack", time: Date.now(), attacker: "Enemy", defender: "mayk",
+        planet: "AAFM-1234-56", result: "Útok" }], lastUpdated: Date.now(), newSpyIds: []
     };
     const saved = new Map([["sgo-war-snapshot", snapshot]]);
     let posts = 0;
@@ -687,7 +700,7 @@ test("direct rename refuses stale ownership, wrong player, corrupt history and f
       postDocument: async () => { posts++; return {}; }
     });
     await war.ready;
-    const action = container.querySelector("#sgo-war-planets").children[0].children[5].children[1];
+    const action = container.querySelector("#sgo-war-attacks").children[0].children[2].children[0];
     if (scenario === "history") saved.set("sgo-war-renames", [{}]);
     await Promise.all([action.listeners.click(), action.listeners.click()]);
     assert.equal(container.querySelector("#sgo-war-status").dataset.state, "error", scenario);
