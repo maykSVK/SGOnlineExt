@@ -219,18 +219,24 @@
         <div><span class="sgo-eyebrow">TÍMY A LODE</span><h2>Misie</h2></div>
         <span class="sgo-missions-badge">Ručné spustenie</span>
       </div>
-      <section class="sgo-missions-card" aria-labelledby="sgo-missions-prepare-title">
-        <div class="sgo-missions-card-heading"><span class="sgo-missions-number" aria-hidden="true">01</span><div><h3 id="sgo-missions-prepare-title">Príprava tímov</h3><p>Časové liečenie zranených členov a náhodné rozdelenie dostupných XP.</p></div></div>
+      <div class="sgo-missions-workspace">
+      <div class="sgo-missions-controls">
+      <section class="sgo-missions-card sgo-missions-teams" aria-labelledby="sgo-missions-teams-title">
+        <h3 id="sgo-missions-teams-title" class="sgo-missions-section-title">Taktické tímy</h3>
+      <div class="sgo-missions-step">
+        <div class="sgo-missions-card-heading"><span class="sgo-missions-number" aria-hidden="true">01</span><div><h4 id="sgo-missions-prepare-title">Príprava tímov</h4><p>Časové liečenie zranených členov a náhodné rozdelenie dostupných XP.</p></div></div>
         <button type="button" id="sgo-missions-prepare" class="sgo-missions-button">Liečiť a prideliť XP</button>
-      </section>
-      <section class="sgo-missions-card" aria-labelledby="sgo-missions-send-title">
-        <div class="sgo-missions-card-heading"><span class="sgo-missions-number" aria-hidden="true">02</span><div><h3 id="sgo-missions-send-title">Vyslanie na misie</h3><p>Najprv misie s možnosťou zisku planéty, potom ostatné.</p></div></div>
+      </div>
+      <div class="sgo-missions-step">
+        <div class="sgo-missions-card-heading"><span class="sgo-missions-number" aria-hidden="true">02</span><div><h4 id="sgo-missions-send-title">Vyslanie na misie</h4><p>Najprv misie s možnosťou zisku planéty, potom ostatné.</p></div></div>
         <div class="sgo-missions-rules"><span>Skóre nad 100 %</span><span>Diplomacia: diplomatická</span><span>Od 130 %: agresívna</span><span>Inak opatrná</span></div>
         <p class="sgo-missions-warning">Misie môžu spotrebovať suroviny. Agresívna taktika zvyšuje riziko zranenia a smrti.</p>
         <button type="button" id="sgo-missions-send" class="sgo-missions-button">Vyslať tímy</button>
+      </div>
       </section>
       <section class="sgo-missions-card" aria-labelledby="sgo-ships-title">
-        <div class="sgo-missions-card-heading"><span class="sgo-missions-number" aria-hidden="true">03</span><div><h3 id="sgo-ships-title">Lodné misie</h3><p>Načítaj misie, odmeny a cenu pre každú voľnú loď.</p></div></div>
+        <h3 id="sgo-ships-title" class="sgo-missions-section-title">Kozmické lode</h3>
+        <div class="sgo-missions-card-heading"><span class="sgo-missions-number" aria-hidden="true">03</span><div><h4>Lodné misie</h4><p>Načítaj misie, odmeny a cenu pre každú voľnú loď.</p></div></div>
         <p class="sgo-missions-warning">Loď sa môže poškodiť alebo zničiť. Vojenský sprievod sa nekupuje.</p>
         <button type="button" id="sgo-ships-load" class="sgo-missions-button">Načítať lodné misie</button>
         <p id="sgo-ships-docks" class="sgo-missions-warning" role="status"></p>
@@ -238,14 +244,18 @@
         <fieldset id="sgo-ships-missions" class="sgo-ships-selection"><legend>Dostupné misie</legend><div id="sgo-ships-list-missions">Najprv načítaj lodné misie.</div></fieldset>
         <button type="button" id="sgo-ships-send" class="sgo-missions-button" disabled>Vyslať vybrané lode</button>
       </section>
+      </div>
       <section class="sgo-missions-progress" aria-labelledby="sgo-missions-progress-title">
+        <div class="sgo-missions-progress-info">
         <div class="sgo-missions-progress-heading"><h3 id="sgo-missions-progress-title">Priebeh</h3><button type="button" id="sgo-missions-stop" disabled>Zastaviť</button></div>
         <p id="sgo-missions-progress-count" class="sgo-missions-progress-count"></p>
         <p id="sgo-missions-status" role="status">Pripravené na spustenie.</p>
         <div id="sgo-missions-pending" hidden><p>Výsledok poslednej akcie nie je istý. Over ho v hre pred pokračovaním.</p><button type="button" id="sgo-missions-ack">Overil som stav v hre</button></div>
+        </div>
         <div class="sgo-missions-log-heading"><strong>Denník</strong><span>Aktuálna relácia</span></div>
         <div class="sgo-missions-log" id="sgo-missions-log" role="log" aria-label="Denník misií" aria-live="polite"></div>
       </section>
+      </div>
     </div>`;
     const $ = selector => container.querySelector(selector);
     let working = false;
@@ -259,9 +269,27 @@
       if (!Array.isArray(value) || value.some(x => typeof x !== "string")) throw new Error("Denník misií je poškodený.");
       return value;
     }
+    function drawLog() {
+      const target = $("#sgo-missions-log");
+      const follow = target.scrollHeight - target.scrollTop - target.clientHeight < 30;
+      const entries = lines().map(text => {
+        const entry = document.createElement("div");
+        entry.textContent = text;
+        if (/^\S+ · CHYBA:/.test(text)) entry.className = "sgo-missions-log-error";
+        return entry;
+      });
+      target.replaceChildren(...entries);
+      if (follow) target.scrollTop = target.scrollHeight;
+    }
     function draw() {
-      $("#sgo-missions-log").textContent = lines().join("\n");
-      $("#sgo-missions-pending").hidden = !sessionStorage.getItem(PENDING_KEY);
+      const pending = $("#sgo-missions-pending");
+      const showPending = !working && Boolean(sessionStorage.getItem(PENDING_KEY));
+      const changed = pending.hidden === showPending;
+      pending.hidden = !showPending;
+      if (changed) {
+        const info = $(".sgo-missions-progress-info");
+        info.scrollTop = showPending ? info.scrollHeight : 0;
+      }
       $("#sgo-missions-prepare").disabled = working;
       $("#sgo-missions-send").disabled = working;
       $("#sgo-ships-load").disabled = working;
@@ -270,11 +298,13 @@
       $("#sgo-ships-send").disabled = working || !shipOptions.some(option => option.id === selectedMission && option.ships.some(ship => selectedShips.has(ship.id) && ship.available));
       $("#sgo-missions-stop").disabled = !working;
     }
-    function log(text) {
+    function log(text, isError = false) {
+      if (isError) text = `CHYBA: ${text}`;
       const entries = lines();
       entries.push(`${new Date().toLocaleTimeString("sk-SK")} · ${text}`);
       sessionStorage.setItem(LOG_KEY, JSON.stringify(entries));
       $("#sgo-missions-status").textContent = text;
+      drawLog();
       draw();
     }
     async function pause() {
@@ -299,7 +329,7 @@
       }
       sessionStorage.removeItem(PENDING_KEY);
       draw();
-      log(`${description}: ${data.message}`);
+      log(`${description}: ${data.message}`, !data.success);
       return data.success;
     }
     async function prepare() {
@@ -569,10 +599,10 @@
     }
     async function run(task) {
       if (working) return;
-      if (sessionStorage.getItem(PENDING_KEY)) { log("Najprv over neistý výsledok poslednej akcie v hre."); return; }
+      if (sessionStorage.getItem(PENDING_KEY)) { log("Najprv over neistý výsledok poslednej akcie v hre.", true); return; }
       if (!canEdit()) { log("Najprv dokonči inú prebiehajúcu operáciu."); return; }
       working = true; stopped = false; draw();
-      try { await task(); } catch (error) { log(`Zastavené: ${error.message}`); }
+      try { await task(); } catch (error) { log(`Zastavené: ${error.message}`, error.message !== "Zastavené používateľom."); }
       finally { working = false; draw(); }
     }
     $("#sgo-missions-prepare").addEventListener("click", () => run(prepare));
@@ -585,6 +615,7 @@
       sessionStorage.removeItem(PENDING_KEY);
       log("Používateľ potvrdil kontrolu poslednej akcie v hre.");
     });
+    drawLog();
     draw();
     return { get isWorking() { return working; } };
   }

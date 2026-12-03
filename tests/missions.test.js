@@ -46,22 +46,25 @@ function member(id, { heal = false, xp = false } = {}) {
       selector === ".sg-random-xp-btn" ? element({ disabled: !xp, attributes: { onclick: "trenovatRandom(2, 400, this)" } }) : null
   };
 }
-function setup(t, getDocument, post) {
+function setup(t, getDocument, post, initialStorage = []) {
   const previous = { location: globalThis.location, sessionStorage: globalThis.sessionStorage, document: globalThis.document, DOMParser: globalThis.DOMParser };
   t.after(() => { for (const [k, v] of Object.entries(previous)) { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } });
   globalThis.location = location;
-  const storage = new Map();
+  const storage = new Map(initialStorage);
   globalThis.sessionStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, val) => storage.set(key, String(val)), removeItem: key => storage.delete(key) };
   function fakeElement() {
-    return { textContent: "", children: [], listeners: {}, append(...children) { this.children.push(...children); },
+    let text = "";
+    return { children: [], listeners: {}, scrollHeight: 0, scrollTop: 0, clientHeight: 0,
+      get textContent() { return text + this.children.map(child => child.textContent).join(""); },
+      set textContent(value) { text = value; this.children = []; },
+      replaceChildren(...children) { text = ""; this.children = children; },
+      append(...children) { this.children.push(...children); },
       addEventListener(name, fn) { this.listeners[name] = fn; } };
   }
   globalThis.document = { createElement: fakeElement };
   const elements = new Map();
   const container = { querySelector(selector) {
-    if (!elements.has(selector)) elements.set(selector, { textContent: "", value: "", children: [], hidden: false, disabled: false, listeners: {},
-      replaceChildren() { this.children = []; this.value = ""; }, append(child) { this.children.push(child); },
-      addEventListener(name, fn) { this.listeners[name] = fn; } });
+    if (!elements.has(selector)) elements.set(selector, Object.assign(fakeElement(), { value: "", hidden: false, disabled: false }));
     return elements.get(selector);
   } };
   const module = M.mount(container, { getDocument, post, canEdit: () => true, delay: async () => {}, random: () => 0 });
@@ -110,10 +113,11 @@ function success(url, message = "Hotovo") {
 
 test("mission interface separates preparation, dispatch and session log", t => {
   const ui = setup(t, async () => ({}), async () => ({}));
-  assert.match(ui.container.innerHTML, /aria-labelledby="sgo-missions-prepare-title"/);
-  assert.match(ui.container.innerHTML, /aria-labelledby="sgo-missions-send-title"/);
+  assert.match(ui.container.innerHTML, /aria-labelledby="sgo-missions-teams-title"[\s\S]*>Taktické tímy<\/h3>[\s\S]*id="sgo-missions-prepare-title"[\s\S]*id="sgo-missions-send-title"[\s\S]*<\/section>/);
+  assert.match(ui.container.innerHTML, /aria-labelledby="sgo-ships-title"[\s\S]*>Kozmické lode<\/h3>/);
   assert.match(ui.container.innerHTML, /aria-labelledby="sgo-missions-progress-title"/);
   assert.match(ui.container.innerHTML, /role="log" aria-label="Denník misií"/);
+  assert.match(ui.container.innerHTML, /sgo-missions-controls[\s\S]*sgo-missions-teams-title[\s\S]*sgo-missions-prepare-title[\s\S]*sgo-missions-send-title[\s\S]*sgo-ships-title[\s\S]*sgo-missions-progress/);
   assert.equal(ui.get("#sgo-missions-stop").disabled, true);
   assert.equal(ui.get("#sgo-missions-pending").hidden, true);
 });
@@ -464,6 +468,8 @@ test("an explicitly rejected team continues to its next priority without repeati
   await ui.get("#sgo-missions-send").listeners.click();
   assert.deepEqual(calls.map(call => [call.tym_id, call.mise_id]), [["1", "2"], ["1", "1"], ["2", "2"]]);
   assert.deepEqual(reads, ["stanka:", "mise:", "mise_detail:2", "mise_detail:1"]);
+  const error = ui.get("#sgo-missions-log").children.find(entry => entry.className === "sgo-missions-log-error");
+  assert.match(error.textContent, /CHYBA:.*Odpoveď hry/);
 });
 
 test("dispatch sends selected tactics and logs them, without sending unavailable tactics", async t => {
@@ -497,10 +503,23 @@ test("ambiguous response blocks further actions until acknowledged", async t => 
   assert.equal(posts, 1);
   assert.ok(ui.storage.has("sgo-missions-pending"));
   assert.equal(ui.get("#sgo-missions-pending").hidden, false);
+  assert.match(ui.get("#sgo-missions-log").children.at(-1).textContent, /CHYBA:.*offline/);
+  assert.equal(ui.get("#sgo-missions-log").children.at(-1).className, "sgo-missions-log-error");
   await ui.get("#sgo-missions-send").listeners.click();
   assert.equal(posts, 1);
   ui.get("#sgo-missions-ack").listeners.click();
   assert.equal(ui.storage.has("sgo-missions-pending"), false);
+});
+
+test("pending actions and highlighted errors survive remounting", t => {
+  const entries = ["8:39:34 · Bežná správa", "8:39:35 · CHYBA: Neistá odpoveď hry"];
+  const ui = setup(t, async () => ({}), async () => ({}), [
+    ["sgo-missions-pending", "{}"], ["sgo-missions-log", JSON.stringify(entries)]
+  ]);
+  assert.equal(ui.get("#sgo-missions-pending").hidden, false);
+  assert.equal(ui.get("#sgo-missions-log").children[0].className, undefined);
+  assert.equal(ui.get("#sgo-missions-log").children[1].className, "sgo-missions-log-error");
+  assert.equal(ui.get("#sgo-missions-log").children[1].textContent, entries[1]);
 });
 
 test("preparation uses timed healing and random XP only for verified eligible members", async t => {
@@ -542,6 +561,8 @@ test("stop during an in-flight request prevents the next action", async t => {
     async url => { posts++; await gate; return success(url); });
   const running = ui.get("#sgo-missions-send").listeners.click();
   while (!posts) await new Promise(resolve => setImmediate(resolve));
+  assert.ok(ui.storage.has("sgo-missions-pending"));
+  assert.equal(ui.get("#sgo-missions-pending").hidden, true, "normal in-flight requests do not show an ambiguous-result warning");
   assert.equal(ui.module.isWorking, true);
   ui.get("#sgo-missions-stop").listeners.click();
   release();

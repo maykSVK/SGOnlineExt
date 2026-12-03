@@ -150,6 +150,7 @@
   let missions;
   function showFeature(feature, save = true) {
     const selected = ["attacks", "population", "sectors", "war", "parks", "rename", "missions"].includes(feature) ? feature : "home";
+    root.dataset.feature = selected;
     $("#sgo-home").hidden = selected !== "home";
     $("#sgo-attacks-feature").hidden = selected !== "attacks";
     $("#sgo-population-feature").hidden = selected !== "population";
