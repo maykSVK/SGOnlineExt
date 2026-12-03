@@ -221,28 +221,34 @@
       </div>
       <div class="sgo-missions-workspace">
       <div class="sgo-missions-controls">
-      <section class="sgo-missions-card sgo-missions-teams" aria-labelledby="sgo-missions-teams-title">
-        <h3 id="sgo-missions-teams-title" class="sgo-missions-section-title">Taktické tímy</h3>
-      <div class="sgo-missions-step">
-        <div class="sgo-missions-card-heading"><span class="sgo-missions-number" aria-hidden="true">01</span><div><h4 id="sgo-missions-prepare-title">Príprava tímov</h4><p>Časové liečenie zranených členov a náhodné rozdelenie dostupných XP.</p></div></div>
-        <button type="button" id="sgo-missions-prepare" class="sgo-missions-button">Liečiť a prideliť XP</button>
-      </div>
-      <div class="sgo-missions-step">
-        <div class="sgo-missions-card-heading"><span class="sgo-missions-number" aria-hidden="true">02</span><div><h4 id="sgo-missions-send-title">Vyslanie na misie</h4><p>Najprv misie s možnosťou zisku planéty, potom ostatné.</p></div></div>
-        <div class="sgo-missions-rules"><span>Skóre nad 100 %</span><span>Diplomacia: diplomatická</span><span>Od 130 %: agresívna</span><span>Inak opatrná</span></div>
-        <p class="sgo-missions-warning">Misie môžu spotrebovať suroviny. Agresívna taktika zvyšuje riziko zranenia a smrti.</p>
-        <button type="button" id="sgo-missions-send" class="sgo-missions-button">Vyslať tímy</button>
-      </div>
-      </section>
-      <section class="sgo-missions-card" aria-labelledby="sgo-ships-title">
-        <h3 id="sgo-ships-title" class="sgo-missions-section-title">Kozmické lode</h3>
-        <div class="sgo-missions-card-heading"><span class="sgo-missions-number" aria-hidden="true">03</span><div><h4>Lodné misie</h4><p>Načítaj misie, odmeny a cenu pre každú voľnú loď.</p></div></div>
-        <p class="sgo-missions-warning">Loď sa môže poškodiť alebo zničiť. Vojenský sprievod sa nekupuje.</p>
+      <section class="sgo-missions-card sgo-missions-ships" aria-labelledby="sgo-ships-title">
+        <div class="sgo-missions-section-heading">
+          <h3 id="sgo-ships-title">Kozmické lode</h3>
+          <div class="sgo-missions-info">
+            <button type="button" class="sgo-missions-info-button" aria-label="Informácie o kozmických lodiach" aria-describedby="sgo-ships-help">i</button>
+            <div id="sgo-ships-help" class="sgo-missions-help" role="tooltip">Načítaj misie, odmeny a cenu pre každú voľnú loď. Loď sa môže poškodiť alebo zničiť. Vojenský sprievod sa nekupuje.</div>
+          </div>
+        </div>
         <button type="button" id="sgo-ships-load" class="sgo-missions-button">Načítať lodné misie</button>
         <p id="sgo-ships-docks" class="sgo-missions-warning" role="status"></p>
         <fieldset id="sgo-ships-selection" class="sgo-ships-selection"><legend>Lode</legend><div id="sgo-ships-list">Najprv načítaj lodné misie.</div></fieldset>
         <fieldset id="sgo-ships-missions" class="sgo-ships-selection"><legend>Dostupné misie</legend><div id="sgo-ships-list-missions">Najprv načítaj lodné misie.</div></fieldset>
         <button type="button" id="sgo-ships-send" class="sgo-missions-button" disabled>Vyslať vybrané lode</button>
+      </section>
+      <section class="sgo-missions-card sgo-missions-teams" aria-labelledby="sgo-missions-teams-title">
+        <div class="sgo-missions-section-heading">
+          <h3 id="sgo-missions-teams-title">Taktické tímy</h3>
+          <div class="sgo-missions-info">
+            <button type="button" class="sgo-missions-info-button" aria-label="Informácie o taktických tímoch" aria-describedby="sgo-teams-help">i</button>
+            <div id="sgo-teams-help" class="sgo-missions-help" role="tooltip">
+              <p>Časové liečenie zranených členov a náhodné rozdelenie dostupných XP.</p>
+              <p>Najprv misie s možnosťou zisku planéty, potom ostatné. Skóre nad 100 %. Diplomatické misie používajú diplomatickú taktiku, ostatné od 130 % agresívnu, inak opatrnú.</p>
+              <p>Misie môžu spotrebovať suroviny. Agresívna taktika zvyšuje riziko zranenia a smrti.</p>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="sgo-missions-prepare" class="sgo-missions-button">Liečiť a prideliť XP</button>
+        <button type="button" id="sgo-missions-send" class="sgo-missions-button">Vyslať tímy</button>
       </section>
       </div>
       <section class="sgo-missions-progress" aria-labelledby="sgo-missions-progress-title">
@@ -615,6 +621,19 @@
       sessionStorage.removeItem(PENDING_KEY);
       log("Používateľ potvrdil kontrolu poslednej akcie v hre.");
     });
+    for (const [button, help] of [
+      ['[aria-describedby="sgo-ships-help"]', "#sgo-ships-help"],
+      ['[aria-describedby="sgo-teams-help"]', "#sgo-teams-help"]
+    ]) {
+      $(button).addEventListener("focus", () => requestAnimationFrame(() => {
+        if (document.activeElement !== $(button)) return;
+        const controls = $(".sgo-missions-controls");
+        const bounds = controls.getBoundingClientRect();
+        const tooltip = $(help).getBoundingClientRect();
+        if (tooltip.bottom > bounds.bottom) controls.scrollTop += tooltip.bottom - bounds.bottom;
+        if (tooltip.top < bounds.top) controls.scrollTop -= bounds.top - tooltip.top;
+      }));
+    }
     drawLog();
     draw();
     return { get isWorking() { return working; } };

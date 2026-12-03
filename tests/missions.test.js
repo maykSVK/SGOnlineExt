@@ -113,13 +113,29 @@ function success(url, message = "Hotovo") {
 
 test("mission interface separates preparation, dispatch and session log", t => {
   const ui = setup(t, async () => ({}), async () => ({}));
-  assert.match(ui.container.innerHTML, /aria-labelledby="sgo-missions-teams-title"[\s\S]*>Taktické tímy<\/h3>[\s\S]*id="sgo-missions-prepare-title"[\s\S]*id="sgo-missions-send-title"[\s\S]*<\/section>/);
+  assert.match(ui.container.innerHTML, /aria-labelledby="sgo-missions-teams-title"[\s\S]*>Taktické tímy<\/h3>[\s\S]*id="sgo-missions-prepare"[\s\S]*id="sgo-missions-send"[\s\S]*<\/section>/);
   assert.match(ui.container.innerHTML, /aria-labelledby="sgo-ships-title"[\s\S]*>Kozmické lode<\/h3>/);
   assert.match(ui.container.innerHTML, /aria-labelledby="sgo-missions-progress-title"/);
   assert.match(ui.container.innerHTML, /role="log" aria-label="Denník misií"/);
-  assert.match(ui.container.innerHTML, /sgo-missions-controls[\s\S]*sgo-missions-teams-title[\s\S]*sgo-missions-prepare-title[\s\S]*sgo-missions-send-title[\s\S]*sgo-ships-title[\s\S]*sgo-missions-progress/);
+  assert.match(ui.container.innerHTML, /sgo-missions-controls[\s\S]*sgo-ships-title[\s\S]*sgo-missions-teams-title[\s\S]*sgo-missions-progress/);
+  assert.match(ui.container.innerHTML, /aria-describedby="sgo-ships-help"[\s\S]*id="sgo-ships-help"[^>]*role="tooltip"[\s\S]*Loď sa môže poškodiť alebo zničiť/);
+  assert.match(ui.container.innerHTML, /aria-describedby="sgo-teams-help"[\s\S]*id="sgo-teams-help"[^>]*role="tooltip"[\s\S]*Agresívna taktika zvyšuje riziko zranenia a smrti/);
   assert.equal(ui.get("#sgo-missions-stop").disabled, true);
   assert.equal(ui.get("#sgo-missions-pending").hidden, true);
+});
+
+test("focusing mission help scrolls a clipped tooltip into view", t => {
+  const ui = setup(t, async () => ({}), async () => ({}));
+  const previous = globalThis.requestAnimationFrame;
+  t.after(() => { if (previous === undefined) delete globalThis.requestAnimationFrame; else globalThis.requestAnimationFrame = previous; });
+  globalThis.requestAnimationFrame = callback => callback();
+  const button = ui.get('[aria-describedby="sgo-teams-help"]');
+  const controls = ui.get(".sgo-missions-controls");
+  controls.getBoundingClientRect = () => ({ top: 100, bottom: 400 });
+  ui.get("#sgo-teams-help").getBoundingClientRect = () => ({ top: 350, bottom: 500 });
+  globalThis.document.activeElement = button;
+  button.listeners.focus();
+  assert.equal(controls.scrollTop, 100);
 });
 
 test("mission parsers prioritize planets and require strictly greater than 100 percent", () => {

@@ -304,7 +304,9 @@ skore ostatnych volnych timov pouzije z neho. Pri odmietnuti hry skusi
 dalsiu misiu, pri neistom vysledku zastavi. Skonci po vyslani posledneho timu.
 Panel zobrazuje priebeh kontroly clenov aj pocet vyslanych timov.
 Sekcia **Takticke timy** obsahuje pripravu aj vyslanie, sekcia **Kozmicke
-lode** lodne misie. Na sirokej obrazovke su tieto sekcie vedla seba,
+lode** lodne misie. Kozmicke lode su pred taktickymi timami. Opis a
+upozornenia zobrazuju informacne ikony pri prejdeni mysou alebo zamerani.
+Na sirokej obrazovke su tieto sekcie vedla seba,
 priebeh a dennik su pod nimi. Ovladanie sa posuva oddelene od dennika,
 na mobiloch su sekcie pod sebou. Chyby su v denniku farebne zvyraznene.
 
