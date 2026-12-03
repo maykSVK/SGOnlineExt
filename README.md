@@ -305,8 +305,8 @@ dalsiu misiu, pri neistom vysledku zastavi. Skonci po vyslani posledneho timu.
 Panel zobrazuje priebeh kontroly clenov aj pocet vyslanych timov.
 Sekcia **Takticke timy** obsahuje pripravu aj vyslanie, sekcia **Kozmicke
 lode** lodne misie. Na sirokej obrazovke su tieto sekcie vedla seba,
-dennik zostava viditelny samostatne; na uzsej obrazovke sa ovladanie
-posuva oddelene od dennika. Chyby su v denniku farebne zvyraznene.
+priebeh a dennik su pod nimi. Ovladanie sa posuva oddelene od dennika,
+na mobiloch su sekcie pod sebou. Chyby su v denniku farebne zvyraznene.
 
 V karte **Lodne misie** nacitanie precita doky a postupne precita misie,
 odmeny a ceny pre jednotlive volne lode. Panel upozorni na prazdne hangare

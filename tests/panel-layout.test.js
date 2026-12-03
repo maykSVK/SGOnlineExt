@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const source = fs.readFileSync(require.resolve("../content.js"), "utf8");
+const css = fs.readFileSync(require.resolve("../panel.css"), "utf8");
 const layout = source.slice(source.indexOf("  const touchLayout ="), source.indexOf("  let population;"));
 const collapse = source.slice(source.indexOf('  $("#sgo-collapse").addEventListener("click"'), source.indexOf('  for (const tab of ["attacks", "activity"])'));
 
@@ -12,6 +13,13 @@ test("the entire header is one native keyboard-accessible toggle button", () => 
   assert.match(header, /aria-expanded="true"/);
   assert.ok(header.indexOf('class="sgo-brand"') > header.indexOf("<button"));
   assert.ok(header.indexOf("</button>") > header.indexOf("StarGame pomocník"));
+});
+
+test("mission controls sit side by side above a separately scrollable log", () => {
+  assert.match(css, /\.sgo-missions-workspace\s*\{[^}]*grid-template-rows:\s*minmax\(0,\s*55fr\)\s+minmax\(140px,\s*45fr\)/);
+  assert.match(css, /\.sgo-missions-controls\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)[^}]*overflow:\s*auto/);
+  assert.match(css, /\[data-mobile=true\]\s+\.sgo-missions-controls\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+  assert.match(css, /\.sgo-missions-log\s*\{[^}]*overflow:\s*auto/);
 });
 
 function mount(data, mobile) {
