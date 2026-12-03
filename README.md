@@ -212,7 +212,9 @@ dostatok, zastavi sa. Premenovanie, stavba a presun sa overuju cerstvym stavom
 hry; ak nieco nie je mozne overit, postup sa zastavi. Herny udaj bez uvedeneho
 maxima miest sa pri zaplatani povazuje za plny iba pri zelenom oznaceni hry.
 Medzi odoslaniami su nahodne prestavky; tlacidlo **Zastavit** neprerusi uz
-odoslanu akciu ani nevrati vykonane zmeny.
+odoslanu akciu ani nevrati vykonane zmeny. Pri zaplatani je nad zoznamom
+viditelna aktualna faza, pocet dokoncanych planet v danej faze a pocet plne
+zaplatanych planet. Plne zaplatana je planeta az po overeni obrany.
 
 Pri neistej odpovedi sa dalsie zaplatanie zablokuje aj po obnoveni stranky.
 Over skutocny stav v hre a az potom pouzi **Potvrdil som kontrolu**; potvrdenie

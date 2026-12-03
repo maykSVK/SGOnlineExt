@@ -331,6 +331,42 @@ function warContainer(nativeDoc = { forms: [] }) {
   return container;
 }
 
+test("repair progress displays phase counts and preserves verified count on failure", async t => {
+  const R = require("../war-repair.js");
+  const original = R.run, previousLocation = globalThis.location;
+  t.after(() => { R.run = original; globalThis.location = previousLocation; });
+  globalThis.location = { href: "https://game.test/game.php?page=vesmir" };
+  const saved = new Map([["sgo-war-snapshot", {
+    ownerName: "mayk", army: { own: 10000, race: 10000, deficit: 0, target: 10000 },
+    planets: [{ id: "2", name: "Alpha", cities: 10, maxCities: 20, cityDeficit: 10, sdi: 0, bs: 0 }],
+    spies: [], attacks: [], newSpyIds: [], lastUpdated: Date.now()
+  }]]);
+  const storage = { get: async key => saved.get(key), set: async (key, value) => saved.set(key, value) };
+  let release;
+  R.run = async (queue, targets, deps) => {
+    deps.progress({ phase: "Premenovanie", completed: 0, total: 1, repaired: 0, detail: "Odosielam Alpha." });
+    await new Promise(resolve => { release = resolve; });
+    deps.progress({ phase: "Obrana", completed: 1, total: 1, repaired: 1, detail: "Obrana overená." });
+    throw new Error("Offline");
+  };
+  const container = warContainer();
+  const war = W.mount(container, { storage, getDocument: async () => ({}), postDocument: async () => ({}) });
+  await war.ready;
+  const operation = container.querySelector("#sgo-war-repair-all").listeners.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(container.querySelector("#sgo-war-repair-progress").hidden, false);
+  assert.equal(container.querySelector("#sgo-war-repair-progress").dataset.state, "running");
+  assert.equal(container.querySelector("#sgo-war-repair-phase").textContent, "Premenovanie · 0/1");
+  assert.equal(container.querySelector("#sgo-war-repair-count").textContent, "Zaplátaných planét: 0/1");
+  assert.equal(container.querySelector("#sgo-war-repair-detail").textContent, "Odosielam Alpha.");
+  release();
+  await operation;
+  assert.equal(container.querySelector("#sgo-war-repair-progress").dataset.state, "error");
+  assert.equal(container.querySelector("#sgo-war-repair-phase").textContent, "Obrana · 1/1");
+  assert.equal(container.querySelector("#sgo-war-repair-count").textContent, "Zaplátaných planét: 1/1");
+  assert.match(container.querySelector("#sgo-war-repair-detail").textContent, /Offline/);
+});
+
 test("defense settings persist and repair controls follow refresh and pending state", async t => {
   const oldLocation = globalThis.location;
   globalThis.location = { href: "https://game.test/game.php?page=vesmir" };

@@ -124,6 +124,8 @@ function fixture(t, options = {}) {
 
 test("repair renames, builds cities, fills global offers, then builds configured defense and verifies every step", async t => {
   const f = fixture(t);
+  const updates = [];
+  f.deps.progress = update => updates.push(update);
   await R.run([{ id: "1", name: "Old" }], { sdi: 2, bs: 3 }, f.deps);
   assert.equal(f.posts.length, 4);
   assert.equal(f.posts[0].novy, "AAAA-1234-56");
@@ -134,6 +136,11 @@ test("repair renames, builds cities, fills global offers, then builds configured
   assert.equal(f.saved.get(R.PENDING), null);
   assert.equal(f.saved.get(W.RENAMES_KEY)[0].state, "done");
   assert.equal(f.delays.length, 3);
+  assert.ok(updates.some(p => p.phase === "Premenovanie" && p.completed === 1 && p.repaired === 0));
+  assert.ok(updates.some(p => p.phase === "Mestá" && p.completed === 1 && p.repaired === 0));
+  assert.ok(updates.some(p => p.phase === "Obyvatelia" && p.detail.startsWith("Odosielam:")));
+  assert.ok(updates.some(p => p.phase === "Obrana" && p.detail.startsWith("Overujem:") && p.repaired === 0));
+  assert.deepEqual(updates.at(-1), { phase: "Obrana", completed: 1, total: 1, repaired: 1, detail: "AAAA-1234-56: obrana overená." });
 });
 
 test("uncertain POST stops the sequence and blocks retry until explicit manual review", async t => {
@@ -155,6 +162,8 @@ test("no workers or capacity skips the bulk transfer and still completes defense
 
 test("unconfirmed population transfer remains pending and does not proceed to defense", async t => {
   const f = fixture(t);
+  const updates = [];
+  f.deps.progress = update => updates.push(update);
   const originalPost = f.deps.postDocument;
   f.deps.postDocument = async (url, body) => {
     if (body.has("naplnitMojeNabidky")) { f.posts.push(Object.fromEntries(body)); return; }
@@ -163,6 +172,8 @@ test("unconfirmed population transfer remains pending and does not proceed to de
   await assert.rejects(R.run([{ id: "1", name: "Old" }], { sdi: 2, bs: 3 }, f.deps), /jednoznačne overiť/);
   assert.equal(f.saved.get(R.PENDING).kind, "population");
   assert.equal(f.posts.length, 3);
+  assert.equal(updates.at(-1).phase, "Obyvatelia");
+  assert.equal(updates.at(-1).repaired, 0);
 });
 
 test("stop during cooldown does not submit the next action", async t => {

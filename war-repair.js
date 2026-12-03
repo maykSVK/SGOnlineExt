@@ -87,25 +87,37 @@
 
   async function run(queue, targets, deps) {
     const { getDocument, postDocument, storage, owner, log, check, pause, lock } = deps;
+    const progress = deps.progress || (() => {});
+    let currentProgress = { phase: "Príprava", completed: 0, total: queue.length, repaired: 0, detail: "Overujem stav hry." };
+    const emit = update => {
+      currentProgress = { ...currentProgress, ...update };
+      progress({ ...currentProgress });
+    };
     const base = deps.baseUrl;
     const url = params => { const result = new URL("game.php", base); result.search = new URLSearchParams(params); return result.href; };
     const buildingsUrl = url({ page: "planety" }), tradeUrl = url({ page: "obchod" }), renameUrl = url({ page: "planety", s: "sp" });
     let submitted = false;
     async function send(kind, details, payload, beforeSend = async () => {}) {
       check();
-      if (submitted) await pause();
+      if (submitted) {
+        emit({ detail: `Prestávka pred odoslaním: ${details}` });
+        await pause();
+      }
       check();
       await beforeSend();
       await storage.set(PENDING, { kind, details, time: Date.now() });
       log(`Vojna · zaplátanie: odosielam ${details}.`);
+      emit({ detail: `Odosielam: ${details}` });
       submitted = true;
       await postDocument(payload.action, payload.body);
+      emit({ detail: `Overujem: ${details}` });
     }
     async function verified(details) {
       await storage.set(PENDING, null);
       log(`Vojna · zaplátanie: ${details} overené.`);
     }
     return lock(async () => {
+      emit({ detail: "Overujem predchádzajúce akcie a vlastníctvo planét." });
       if (await storage.get(PENDING)) throw new Error("Predchádzajúca akcia zaplátania je neistá. Skontroluj hru a potvrď kontrolu.");
       if (await storage.get("sgo-dostavby-pending") || await storage.get("sgo-parks-pending")) {
         throw new Error("Predchádzajúca dostavba nie je overená; najprv ju skontroluj v Dostavbách.");
@@ -124,8 +136,11 @@
         return false;
       });
       if (!selected.length) throw new Error("Vybrané planéty už nemajú zistenú dieru; obnov prehľad.");
+      emit({ phase: "Premenovanie", completed: 0, total: selected.length, detail: "Pripravujem premenovanie." });
+      let completed = 0;
       for (const planet of selected) {
         check();
+        emit({ detail: `Pripravujem ${planet.name}.` });
         let history = W.readRenameHistory(await storage.get(W.RENAMES_KEY));
         if (history.some(record => record.owner === owner && record.planetId === planet.id && record.state === "pending")) {
           throw new Error(`${planet.name}: predchádzajúce premenovanie je neisté; obnov prehľad.`);
@@ -151,22 +166,32 @@
         await verified(`${planet.name} → ${newName}`);
         planet.name = newName;
         await deps.renamed(planet.id, newName);
+        emit({ completed: ++completed, detail: `${newName}: premenovanie overené.` });
       }
+      completed = 0;
+      emit({ phase: "Mestá", completed, detail: "Kontrolujem kapacitu miest." });
       for (const planet of selected) {
         check();
+        emit({ detail: `Kontrolujem mestá: ${planet.name}.` });
         const doc = await getDocument(buildingsUrl);
         const fresh = W.readPlanets(doc, buildingsUrl, targets).find(p => p.id === planet.id && p.name === planet.name);
         if (!fresh) throw new Error(`${planet.name}: planéta sa nenašla.`);
         const max = cityTarget(doc, fresh), amount = max - fresh.cities;
-        if (amount <= 0) { log(`Vojna · zaplátanie: ${planet.name} má mestá na maxime.`); continue; }
+        if (amount <= 0) {
+          log(`Vojna · zaplátanie: ${planet.name} má mestá na maxime.`);
+          emit({ completed: ++completed, detail: `${planet.name}: mestá sú na maxime.` });
+          continue;
+        }
         const payload = buildingPayload(doc, buildingsUrl, fresh, { mest: amount });
         await send("cities", `${planet.name}: +${amount} miest`, payload);
         const afterDoc = await getDocument(buildingsUrl);
         const after = W.readPlanets(afterDoc, buildingsUrl, targets).find(p => p.id === planet.id && p.name === planet.name);
         if (!after || after.cities !== max) throw new Error(`${planet.name}: stavba miest sa nepotvrdila.`);
         await verified(`${planet.name}: ${max} miest`);
+        emit({ completed: ++completed, detail: `${planet.name}: mestá overené.` });
       }
       check();
+      emit({ phase: "Obyvatelia", completed: 0, detail: "Kontrolujem ponuky a kapacitu všetkých planét." });
       const before = await tradeSnapshot(tradeUrl, getDocument);
       if (before.offers && before.room) {
         const form = [...before.doc.forms].find(f => f.elements.namedItem("naplnitMojeNabidky"));
@@ -182,15 +207,22 @@
       } else {
         log("Vojna · zaplátanie: žiadni dostupní obyvatelia v ponukách alebo žiadna voľná kapacita.");
       }
+      completed = 0;
+      emit({ phase: "Obrana", completed, detail: "Kontrolujem SDI a BS." });
       for (const planet of selected) {
         check();
+        emit({ detail: `Kontrolujem obranu: ${planet.name}.` });
         const doc = await getDocument(buildingsUrl);
         const fresh = K.readPlanets(doc).find(p => p.id === planet.id && p.name === planet.name);
         if (!fresh) throw new Error(`${planet.name}: planéta sa nenašla.`);
         const config = K.settings({ sdi: { enabled: true, target: targets.sdi },
           bs: { enabled: true, target: targets.bs }, parks: { enabled: false, target: 0 } });
         const report = K.calculate(fresh, config);
-        if (!report.matches) { log(`Vojna · zaplátanie: ${planet.name} už spĺňa obranu.`); continue; }
+        if (!report.matches) {
+          log(`Vojna · zaplátanie: ${planet.name} už spĺňa obranu.`);
+          progressDefense(`${planet.name}: obrana už spĺňa cieľ.`);
+          continue;
+        }
         const plan = K.construction(report);
         const payload = buildingPayload(doc, buildingsUrl, fresh, {
           vyroben: plan.demolish ? -plan.demolish : "", sdi: report.missing.sdi || "", bs: report.missing.bs || ""
@@ -201,8 +233,14 @@
           throw new Error(`${planet.name}: stavba obrany sa nepotvrdila.`);
         }
         await verified(`${planet.name}: obrana`);
+        progressDefense(`${planet.name}: obrana overená.`);
       }
       return selected;
+
+      function progressDefense(detail) {
+        completed++;
+        emit({ completed, repaired: completed, detail });
+      }
     });
   }
 

@@ -355,6 +355,12 @@
         <div class="sgo-war-repair-tools"><button type="button" id="sgo-war-repair-all" disabled>Zaplátať všetky diery</button>
         <button type="button" id="sgo-war-repair-stop" hidden>Zastaviť</button>
         <button type="button" id="sgo-war-repair-clear" hidden>Potvrdil som kontrolu</button></div>
+        <div id="sgo-war-repair-progress" class="sgo-war-repair-progress" hidden>
+          <div class="sgo-war-repair-progress-heading"><span class="sgo-war-repair-spinner" aria-hidden="true"></span>
+          <strong id="sgo-war-repair-phase"></strong></div>
+          <progress id="sgo-war-repair-bar" max="1" value="0" aria-label="Priebeh aktuálnej fázy"></progress>
+          <div id="sgo-war-repair-count"></div><div id="sgo-war-repair-detail" role="status" aria-live="polite"></div>
+        </div>
         <div class="sgo-war-table-scroll"><table class="sgo-war-table"><thead><tr><th>Planéta</th><th>Mestá</th><th>SDI</th><th>BS</th><th>Chýba</th><th></th></tr></thead><tbody id="sgo-war-planets"></tbody></table></div>
       </section>
       <section class="sgo-war-card"><strong>Prijaté špionáže · 24 h</strong>
@@ -383,6 +389,7 @@
     let repairing = false;
     let repairStopped = false;
     let repairPending = null;
+    let repairProgress = null;
     let renameHistory = [];
     let historyReady = false;
     const renameSuggestions = new Map();
@@ -391,6 +398,21 @@
       const element = $("#sgo-war-status");
       element.textContent = text;
       element.dataset.state = error ? "error" : "ok";
+    }
+
+    function showRepairProgress(update) {
+      repairProgress = { ...repairProgress, ...update };
+      const { phase, completed, total, repaired, detail, state } = repairProgress;
+      const panel = $("#sgo-war-repair-progress");
+      panel.hidden = false;
+      panel.dataset.state = state;
+      $("#sgo-war-repair-phase").textContent = phase === "Obyvatelia" ? phase : `${phase} · ${completed}/${total}`;
+      const bar = $("#sgo-war-repair-bar");
+      bar.max = total || 1;
+      bar.value = completed;
+      bar.hidden = phase === "Obyvatelia" || phase === "Príprava";
+      $("#sgo-war-repair-count").textContent = `Zaplátaných planét: ${repaired}/${total}`;
+      $("#sgo-war-repair-detail").textContent = detail;
     }
 
     function button(text, title, action) {
@@ -765,6 +787,8 @@
       if (repairing || checking || renaming || savingSettings || !canEdit() || !historyReady || repairPending) return;
       repairing = true;
       repairStopped = false;
+      showRepairProgress({ phase: "Príprava", completed: 0, total: queue.length, repaired: 0,
+        detail: "Pripravujem zaplátanie.", state: "running" });
       render();
       const check = () => {
         if (repairStopped) throw new Error("Zastavené používateľom.");
@@ -775,6 +799,7 @@
         status(`Zaplátavam ${queue.length} planét. Priebeh sleduj v logu.`);
         const repaired = await repairModule().run(queue, { ...targets }, {
           getDocument, postDocument, storage, owner: ownerName, baseUrl: location.href, log, check,
+          progress: update => showRepairProgress({ ...update, state: "running" }),
           lock: repairLock,
           pause: async () => {
             const ms = delayFn();
@@ -790,25 +815,31 @@
             render();
           }
         });
+        showRepairProgress({ detail: "Obnovujem záverečný prehľad planét." });
         const doc = await getDocument(gameUrl({ page: "planety" }));
         planets = readPlanets(doc, undefined, targets);
         lastUpdated = Date.now();
         await storage.set(SNAPSHOT_KEY, { ownerName, army, armyError, planets, spies, attacks, lastUpdated, newSpyIds: [...newSpyIds] });
         status(`Zaplátanie dokončené · ${repaired.length} planét. Podrobnosti sú v logu.`);
+        showRepairProgress({ phase: "Dokončené", completed: repaired.length, total: repaired.length,
+          repaired: repaired.length, detail: "Všetky vybrané planéty boli overené.", state: "done" });
         log(`Vojna · zaplátanie dokončené: ${repaired.length} planét.`);
       } catch (error) {
         status(`Zaplátanie zastavené: ${error.message}`, true);
+        showRepairProgress({ detail: `Zastavené: ${error.message}`, state: "error" });
         log(`Vojna · zaplátanie zastavené: ${error.message}`, "error");
       } finally {
         try {
           repairPending = await storage.get(repairModule().PENDING);
           if (repairPending) {
             status(`Neoverená akcia: ${repairPending.details}. Skontroluj výsledok v hre a potvrď kontrolu.`, true);
+            showRepairProgress({ detail: `Neoverená akcia: ${repairPending.details}. Skontroluj výsledok v hre.`, state: "error" });
             log(`Vojna · zaplátanie: neistý výsledok: ${repairPending.details}; ďalšie zaplátanie je blokované.`, "error");
           }
         } catch (error) {
           repairPending = { details: "Nepodarilo sa načítať žurnál." };
           status(`Kontrola žurnálu zlyhala: ${error.message}`, true);
+          showRepairProgress({ detail: `Kontrola žurnálu zlyhala: ${error.message}`, state: "error" });
           log(`Vojna · zaplátanie: kontrola žurnálu zlyhala: ${error.message}`, "error");
         }
         repairing = false;
@@ -985,6 +1016,7 @@
     $("#sgo-war-repair-stop").addEventListener("click", () => {
       repairStopped = true;
       status("Zastavujem po dokončení aktuálnej požiadavky; už odoslané akcie sa nevrátia.");
+      showRepairProgress({ detail: "Zastavujem po dokončení aktuálnej požiadavky." });
     });
     $("#sgo-war-repair-clear").addEventListener("click", async () => {
       if (repairing || !repairPending) return;
