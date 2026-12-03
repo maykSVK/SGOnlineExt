@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         StarGame pomocnik
 // @namespace    https://github.com/maykSVK/SGOnlineExt
-// @version      0.7.13
+// @version      0.7.14
 // @description  StarGame helper for army, planet readiness and other game features.
 // @homepageURL  https://github.com/maykSVK/SGOnlineExt
 // @match        https://stargame-online.cz/www/game.php*
@@ -671,7 +671,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     $("#sgo-pop-load").addEventListener("click", refresh);
     $("#sgo-pop-fill-workers").addEventListener("click", fillUnemployedFromOP);
     $("#sgo-pop-fill-mode").addEventListener("change", updateFillButton);
-    return { refresh, fillUnemployedFromOP };
+    return { refresh, fillUnemployedFromOP, get isWorking() { return fillingWorkers || loading; } };
   }
   const api = { occupancy, readBuildings, readGrowth, readTrade, loadTradePages, readOffers, nextOfferTransfer, calculate, snapshot, fill, mount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
@@ -2287,6 +2287,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
 (function (root) {
   "use strict";
   const C = typeof module !== "undefined" && module.exports ? require("./core.js") : root.SGO;
+  const repairModule = () => typeof module !== "undefined" && module.exports ? require("./war-repair.js") : root.SGOWarRepair;
   const ARMY_TARGET = 10000;
   const DEFAULT_DEFENSE_TARGETS = Object.freeze({ sdi: 200, bs: 500 });
   const DEFENSE_SETTINGS_KEY = "sgo-war-defense-settings";
@@ -2611,13 +2612,27 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
   }
 
   function mount(container, { getDocument, postDocument, storage,
-    navigate = url => location.assign(url), log = () => {}, canEdit = () => true, revealGame = () => {} }) {
+    navigate = url => location.assign(url), log = () => {}, canEdit = () => true, revealGame = () => {},
+    delayFn = () => C.pacingDelay(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
+    confirm = text => root.confirm(text),
+    repairLock = action => {
+      if (!root.navigator?.locks) throw new Error("Zaplátanie vyžaduje podporu Web Locks.");
+      const acquire = (name, next) => root.navigator.locks.request(name, { ifAvailable: true }, lock => {
+        if (!lock) throw new Error("Súbežná operácia už prebieha v inej karte.");
+        return next();
+      });
+      return acquire("sgo-war-repair", () => acquire("sgo-war-rename", () => acquire("sgo-parks-build", action)));
+    } }) {
     container.innerHTML = `<section class="sgo-war">
       <div class="sgo-watch-heading"><div><span class="sgo-eyebrow">VOJNOVÝ PREHĽAD</span><strong>Vlastná pripravenosť</strong></div><button type="button" id="sgo-war-refresh">Obnoviť</button></div>
-      <p class="sgo-note">Obnovenie je ručné. Obrana a armáda sa predvyplnia; Premenovať ihneď zmení názov v hre.</p>
+      <p class="sgo-note">Obnovenie je ručné. Zaplátať priamo mení planéty a hromadne presúva obyvateľov.</p>
       <div id="sgo-war-status" class="sgo-war-status" role="status">Zatiaľ neobnovené.</div>
       <section class="sgo-war-card"><strong>Univerzály</strong><div id="sgo-war-army"></div></section>
       <section class="sgo-war-card"><strong>Obrana planét</strong><div id="sgo-war-defense-summary"></div>
+        <div class="sgo-war-repair-tools"><button type="button" id="sgo-war-repair-all" disabled>Zaplátať všetky diery</button>
+        <button type="button" id="sgo-war-repair-stop" hidden>Zastaviť</button>
+        <button type="button" id="sgo-war-repair-clear" hidden>Potvrdil som kontrolu</button></div>
+        <p class="sgo-note">Premenuje vybrané planéty, dostavia mestá, naplní všetky planéty z vlastných ponúk a postaví chýbajúcu obranu; podľa potreby búra výrobne.</p>
         <details class="sgo-watch-settings"><summary>Nastavenia obrany</summary>
           <div class="sgo-war-defense-settings">
             <label>Minimum SDI<input id="sgo-war-sdi-target" type="number" min="0" step="1"></label>
@@ -2651,6 +2666,9 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     let targets = defenseTargets();
     let savingSettings = false;
     let renaming = false;
+    let repairing = false;
+    let repairStopped = false;
+    let repairPending = null;
     let renameHistory = [];
     let historyReady = false;
     const renameSuggestions = new Map();
@@ -2699,11 +2717,15 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       const action = button("Premenovať", `${planet.name} → ${suggestion}. Ihneď odošle zmenu názvu do hry.`,
         () => executeRename(planet, suggestion, attack));
       action.className = "sgo-war-rename-button";
-      action.disabled = renaming || !historyReady;
+      action.disabled = renaming || repairing || !historyReady;
       return action;
     }
 
     function render() {
+      $("#sgo-war-repair-all").disabled = repairing || checking || renaming || !historyReady ||
+        !!repairPending || !planets.some(p => p.cityDeficit > 0 || p.sdiDeficit || p.bsDeficit);
+      $("#sgo-war-repair-stop").hidden = !repairing;
+      $("#sgo-war-repair-clear").hidden = !repairPending || repairing;
       const armyTarget = $("#sgo-war-army");
       armyTarget.replaceChildren();
       if (army) {
@@ -2761,6 +2783,9 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           ].filter(Boolean).join(", ");
           actionCell.append(button("Predvyplniť", `Predvyplní ${needs} pre ${planet.name}; nič neodošle.`, () => preparePlanet(planet)));
           actionCell.append(renameButton(planet));
+          const repair = button("Zaplátať", `Premenuje ${planet.name}, doplní mestá, obyvateľov a obranu.`, () => repairPlanets([planet]));
+          repair.disabled = repairing || checking || renaming || !historyReady || !!repairPending;
+          actionCell.append(repair);
           row.append(actionCell);
           body.append(row);
         }
@@ -2856,7 +2881,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
             await executeRename(selected, renameSuggestions.get(selected.id), attack);
           });
           action.className = "sgo-war-rename-button";
-          action.disabled = renaming || !historyReady;
+          action.disabled = renaming || repairing || !historyReady;
           row.children[2].append(select, action);
         }
         attackBody.append(row);
@@ -2874,7 +2899,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
 
     async function refresh() {
       if (checking) return;
-      if (renaming) {
+      if (renaming || repairing) {
         status("Počkaj na dokončenie premenovania.", true);
         return;
       }
@@ -2964,7 +2989,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     }
 
     async function executeRename(planet, newName, attack) {
-      if (renaming || checking || savingSettings || !canEdit() || !historyReady) {
+      if (renaming || repairing || checking || savingSettings || !canEdit() || !historyReady) {
         status("Najprv počkaj na dokončenie prebiehajúcej operácie.", true);
         return;
       }
@@ -3027,8 +3052,63 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       }
     }
 
+    async function repairPlanets(queue) {
+      if (repairing || checking || renaming || savingSettings || !canEdit() || !historyReady || repairPending) return;
+      repairing = true;
+      repairStopped = false;
+      render();
+      const check = () => {
+        if (repairStopped) throw new Error("Zastavené používateľom.");
+        if (!canEdit()) throw new Error("Začala iná operácia; zaplátanie bolo zastavené.");
+      };
+      try {
+        if (!await ready) throw new Error("Nastavenia obrany sa nepodarilo načítať.");
+        status(`Zaplátavam ${queue.length} planét. Priebeh sleduj v logu.`);
+        const repaired = await repairModule().run(queue, { ...targets }, {
+          getDocument, postDocument, storage, owner: ownerName, baseUrl: location.href, log, check,
+          lock: repairLock,
+          pause: async () => {
+            const ms = delayFn();
+            log(`Vojna · zaplátanie: prestávka ${(ms / 1000).toFixed(1)} s.`);
+            await sleep(ms);
+          },
+          attackIds: name => [...new Set([...attacks, ...spies].filter(item => item.planet === name).map(item => item.id))],
+          renamed: async (id, name) => {
+            planets = planets.map(item => item.id === id ? { ...item, name } : item);
+            renameHistory = readRenameHistory(await storage.get(RENAMES_KEY));
+            renameSuggestions.delete(id);
+            await storage.set(SNAPSHOT_KEY, { ownerName, army, armyError, planets, spies, attacks, lastUpdated, newSpyIds: [...newSpyIds] });
+            render();
+          }
+        });
+        const doc = await getDocument(gameUrl({ page: "planety" }));
+        planets = readPlanets(doc, undefined, targets);
+        lastUpdated = Date.now();
+        await storage.set(SNAPSHOT_KEY, { ownerName, army, armyError, planets, spies, attacks, lastUpdated, newSpyIds: [...newSpyIds] });
+        status(`Zaplátanie dokončené · ${repaired.length} planét. Podrobnosti sú v logu.`);
+        log(`Vojna · zaplátanie dokončené: ${repaired.length} planét.`);
+      } catch (error) {
+        status(`Zaplátanie zastavené: ${error.message}`, true);
+        log(`Vojna · zaplátanie zastavené: ${error.message}`, "error");
+      } finally {
+        try {
+          repairPending = await storage.get(repairModule().PENDING);
+          if (repairPending) {
+            status(`Neoverená akcia: ${repairPending.details}. Skontroluj výsledok v hre a potvrď kontrolu.`, true);
+            log(`Vojna · zaplátanie: neistý výsledok: ${repairPending.details}; ďalšie zaplátanie je blokované.`, "error");
+          }
+        } catch (error) {
+          repairPending = { details: "Nepodarilo sa načítať žurnál." };
+          status(`Kontrola žurnálu zlyhala: ${error.message}`, true);
+          log(`Vojna · zaplátanie: kontrola žurnálu zlyhala: ${error.message}`, "error");
+        }
+        repairing = false;
+        render();
+      }
+    }
+
     async function prepareArmy() {
-      if (renaming) {
+      if (renaming || repairing) {
         status("Počkaj na dokončenie premenovania.", true);
         return;
       }
@@ -3054,7 +3134,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     }
 
     async function preparePlanet(planet) {
-      if (renaming) {
+      if (renaming || repairing) {
         status("Počkaj na dokončenie premenovania.", true);
         return;
       }
@@ -3139,10 +3219,14 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
 
     async function restoreSnapshot() {
       try {
+        repairPending = await storage.get(repairModule().PENDING);
         renameHistory = readRenameHistory(await storage.get(RENAMES_KEY));
         historyReady = true;
         const snapshot = await storage.get(SNAPSHOT_KEY);
-        if (!snapshot) return;
+        if (!snapshot) {
+          if (repairPending) status(`Neoverená akcia: ${repairPending.details}. Skontroluj hru a potvrď kontrolu.`, true);
+          return;
+        }
         const integer = value => Number.isSafeInteger(value) && value >= 0;
         const reports = items => Array.isArray(items) && items.every(item => item &&
           typeof item.id === "string" && Number.isFinite(item.time) &&
@@ -3180,7 +3264,8 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         newSpyIds = new Set(snapshot.newSpyIds);
         lastUpdated = snapshot.lastUpdated;
         render();
-        status(`Uložený prehľad z ${new Date(lastUpdated).toLocaleString("sk-SK")} · údaje môžu byť neaktuálne; obnovenie je ručné.`);
+        status(repairPending ? `Neoverená akcia: ${repairPending.details}. Skontroluj hru a potvrď kontrolu.`
+          : `Uložený prehľad z ${new Date(lastUpdated).toLocaleString("sk-SK")} · údaje môžu byť neaktuálne; obnovenie je ručné.`, !!repairPending);
       } catch (error) {
         status(`Načítanie uloženého prehľadu zlyhalo: ${error.message}`, true);
         log(`Vojna: načítanie uloženého prehľadu zlyhalo: ${error.message}`, "error");
@@ -3190,6 +3275,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     const ready = (async () => {
       const settingsReady = await restoreDefenseSettings();
       if (settingsReady) await restoreSnapshot();
+      render();
       return settingsReady;
     })();
     $("#sgo-war-defense-save").addEventListener("click", async () => {
@@ -3198,7 +3284,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       $("#sgo-war-defense-save").disabled = true;
       try {
         if (!await ready) throw new Error("Nastavenia obrany sa nepodarilo načítať; obnov stránku.");
-        if (checking || renaming || !canEdit()) throw new Error("Najprv počkaj na dokončenie prebiehajúcej operácie.");
+        if (checking || renaming || repairing || !canEdit()) throw new Error("Najprv počkaj na dokončenie prebiehajúcej operácie.");
         const sdi = $("#sgo-war-sdi-target").value.trim();
         const bs = $("#sgo-war-bs-target").value.trim();
         if (!sdi || !bs) throw new Error("Vyplň obe minimá obrany.");
@@ -3218,11 +3304,33 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       }
     });
     $("#sgo-war-refresh").addEventListener("click", refresh);
+    $("#sgo-war-repair-all").addEventListener("click", () => repairPlanets(
+      planets.filter(planet => planet.cityDeficit > 0 || planet.sdiDeficit || planet.bsDeficit)));
+    $("#sgo-war-repair-stop").addEventListener("click", () => {
+      repairStopped = true;
+      status("Zastavujem po dokončení aktuálnej požiadavky; už odoslané akcie sa nevrátia.");
+    });
+    $("#sgo-war-repair-clear").addEventListener("click", async () => {
+      if (repairing || !repairPending) return;
+      if (!confirm(`Skontroloval si výsledok akcie „${repairPending.details}“ priamo v hre? Vymazanie záznamu môže umožniť opakovanie.`)) return;
+      try {
+        await repairLock(async () => {
+          await storage.set(repairModule().PENDING, null);
+          repairPending = null;
+        });
+        status("Kontrola potvrdená. Obnov prehľad pred ďalším zaplátaním.");
+        log("Vojna · zaplátanie: používateľ potvrdil ručnú kontrolu neistého výsledku.");
+      } catch (error) {
+        status(`Potvrdenie kontroly zlyhalo: ${error.message}`, true);
+        log(`Vojna · zaplátanie: potvrdenie kontroly zlyhalo: ${error.message}`, "error");
+      }
+      render();
+    });
     render();
     const draftsReady = ready.then(applyPendingDrafts);
     async function syncRenames() {
       await ready;
-      if (checking || renaming || savingSettings) return;
+      if (checking || renaming || repairing || savingSettings) return;
       try {
         renameHistory = readRenameHistory(await storage.get(RENAMES_KEY));
         for (const record of renameHistory.filter(item => item.owner === ownerName && item.state === "done")) {
@@ -3238,7 +3346,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       }
     }
     return { refresh, render, ready, draftsReady, syncRenames,
-      get isWorking() { return checking || renaming || savingSettings; } };
+      get isWorking() { return checking || renaming || repairing || savingSettings; } };
   }
 
   const api = { ARMY_TARGET, DEFAULT_DEFENSE_TARGETS, defenseTargets, readOwner, attackFilter, spyFilter, loadAttacks, loadSpies, randomPlanetName, spiedPlanets, gameTimestamp,
@@ -3246,6 +3354,219 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     readArmy, readPlanets, readAttacks, readSpies, recentSpies, applyArmyDraft, applyPlanetDraft, mount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SGOWar = api;
+})(globalThis);
+
+(function (root) {
+  "use strict";
+  const W = typeof module !== "undefined" && module.exports ? require("./war.js") : root.SGOWar;
+  const P = typeof module !== "undefined" && module.exports ? require("./population.js") : root.SGOPopulation;
+  const K = typeof module !== "undefined" && module.exports ? require("./parks.js") : root.SGOParks;
+  const C = typeof module !== "undefined" && module.exports ? require("./core.js") : root.SGO;
+  const PENDING = "sgo-war-repair-pending";
+
+  function formPayload(form, url, submit, changes = {}) {
+    if (!form || form.method.toLowerCase() !== "post") throw new Error("Chýba platný POST formulár.");
+    const action = new URL(form.getAttribute("action") || url, url), expected = new URL(url);
+    if (action.origin !== expected.origin || action.pathname !== expected.pathname || action.search !== expected.search) {
+      throw new Error("Nerozpoznaný cieľ formulára; nič neodosielam.");
+    }
+    const body = new URLSearchParams();
+    for (const field of form.elements) {
+      if (!field.name || field.disabled || ["submit", "button", "reset", "file"].includes(field.type) ||
+        (["checkbox", "radio"].includes(field.type) && !field.checked)) continue;
+      body.append(field.name, field.value);
+    }
+    const button = form.elements.namedItem(submit);
+    if (!button || button.disabled) throw new Error(`Chýba tlačidlo ${submit}.`);
+    body.set(submit, button.value);
+    for (const [key, value] of Object.entries(changes)) {
+      if (!form.elements.namedItem(key)) throw new Error(`Vo formulári chýba ${key}.`);
+      body.set(key, String(value));
+    }
+    return { action: action.href, body };
+  }
+
+  function buildingPayload(doc, url, planet, changes) {
+    const form = [...doc.forms].find(f => f.querySelector('[name="mest"]') &&
+      f.querySelector('[name="vyroben"]') && f.querySelector('[name="postavit"]'));
+    if (!form) throw new Error("Nenašiel sa formulár stavby.");
+    if (![...form.elements.namedItem("planeta").options].some(o =>
+      o.value === planet.id && C.clean(o.textContent) === planet.name)) {
+      throw new Error(`${planet.name}: vlastníctvo alebo názov sa zmenili.`);
+    }
+    for (const name of ["mest", "vyroben", "sdi", "bs", "parku", "laboratori", "kasaren"]) {
+      const field = form.elements.namedItem(name);
+      if (!field || (field.value.trim() && field.value.trim() !== "0")) {
+        throw new Error("Stavebný formulár obsahuje rozpracované hodnoty.");
+      }
+    }
+    const mode = form.elements.namedItem("verze");
+    if (!mode || ![...mode.options].some(o => o.value === "0")) throw new Error("Chýba režim pristavovania.");
+    return formPayload(form, url, "postavit", { planeta: planet.id, verze: "0", ...changes });
+  }
+
+  function cityTarget(doc, planet) {
+    if (planet.maxCities !== null) {
+      if (!Number.isSafeInteger(planet.maxCities) || planet.maxCities < planet.cities) {
+        throw new Error(`${planet.name}: neplatné maximum miest.`);
+      }
+      return planet.maxCities;
+    }
+    const cell = doc.getElementById(`pln${planet.id}`)?.cells[2];
+    if (cell?.querySelector("span.g") && /^\s*[\d\s\u00a0]+\s*$/.test(cell.textContent)) return planet.cities;
+    throw new Error(`${planet.name}: maximum miest sa nedá overiť.`);
+  }
+
+  function ownOffers(doc) {
+    const table = doc.querySelector("table.nez-offers-table");
+    if (!table) throw new Error("Chýba tabuľka vlastných ponúk nezamestnaných.");
+    let total = 0;
+    for (const row of table.querySelectorAll("tr")) {
+      if (!row.querySelector('input[name="nabidka"]')) continue;
+      const amount = C.integer(row.cells[1]?.textContent);
+      if (amount === null || amount < 0 || !Number.isSafeInteger(total + amount)) {
+        throw new Error("Počet nezamestnaných v ponukách sa nedá overiť.");
+      }
+      total += amount;
+    }
+    return total;
+  }
+
+  async function tradeSnapshot(url, getDocument) {
+    const pages = await P.loadTradePages(url, getDocument);
+    const rooms = Object.assign({}, ...pages.map(P.readTrade));
+    let room = 0;
+    for (const planet of Object.values(rooms)) {
+      if (!Number.isSafeInteger(room + planet.room)) throw new Error("Kapacita planét je príliš veľká.");
+      room += planet.room;
+    }
+    return { doc: pages[0], offers: ownOffers(pages[0]), room };
+  }
+
+  async function run(queue, targets, deps) {
+    const { getDocument, postDocument, storage, owner, log, check, pause, lock } = deps;
+    const base = deps.baseUrl;
+    const url = params => { const result = new URL("game.php", base); result.search = new URLSearchParams(params); return result.href; };
+    const buildingsUrl = url({ page: "planety" }), tradeUrl = url({ page: "obchod" }), renameUrl = url({ page: "planety", s: "sp" });
+    let submitted = false;
+    async function send(kind, details, payload, beforeSend = async () => {}) {
+      check();
+      if (submitted) await pause();
+      check();
+      await beforeSend();
+      await storage.set(PENDING, { kind, details, time: Date.now() });
+      log(`Vojna · zaplátanie: odosielam ${details}.`);
+      submitted = true;
+      await postDocument(payload.action, payload.body);
+    }
+    async function verified(details) {
+      await storage.set(PENDING, null);
+      log(`Vojna · zaplátanie: ${details} overené.`);
+    }
+    return lock(async () => {
+      if (await storage.get(PENDING)) throw new Error("Predchádzajúca akcia zaplátania je neistá. Skontroluj hru a potvrď kontrolu.");
+      if (await storage.get("sgo-dostavby-pending") || await storage.get("sgo-parks-pending")) {
+        throw new Error("Predchádzajúca dostavba nie je overená; najprv ju skontroluj v Dostavbách.");
+      }
+      if (W.readOwner(await getDocument(url({ page: "prehled" }))) !== owner) throw new Error("Prihlásený hráč sa zmenil; obnov prehľad.");
+      const initialDoc = await getDocument(buildingsUrl);
+      const current = W.readPlanets(initialDoc, buildingsUrl, targets);
+      const selected = queue.map(item => {
+        const found = current.find(p => p.id === item.id && p.name === item.name);
+        if (!found) throw new Error(`${item.name}: planéta už nemá pôvodný názov alebo ju nevlastníš.`);
+        cityTarget(initialDoc, found);
+        return found;
+      }).filter(planet => {
+        if (planet.cityDeficit > 0 || planet.sdiDeficit || planet.bsDeficit) return true;
+        log(`Vojna · zaplátanie: ${planet.name} už nemá deficit; preskakujem.`);
+        return false;
+      });
+      if (!selected.length) throw new Error("Vybrané planéty už nemajú zistenú dieru; obnov prehľad.");
+      for (const planet of selected) {
+        check();
+        let history = W.readRenameHistory(await storage.get(W.RENAMES_KEY));
+        if (history.some(record => record.owner === owner && record.planetId === planet.id && record.state === "pending")) {
+          throw new Error(`${planet.name}: predchádzajúce premenovanie je neisté; obnov prehľad.`);
+        }
+        const doc = await getDocument(renameUrl);
+        const names = [...W.renameForm(doc).elements.namedItem("planeta").options].map(option => C.clean(option.textContent));
+        const newName = W.randomPlanetName(names);
+        const body = W.renamePayload(doc, planet, newName);
+        const form = W.renameForm(doc);
+        const payload = formPayload(form, renameUrl, "prejmenovat", { planeta: planet.id, novy: newName });
+        for (const [key, value] of body) payload.body.set(key, value);
+        const record = { owner, planetId: planet.id, oldName: planet.name, newName,
+          attackIds: deps.attackIds(planet.name), state: "pending", time: Date.now() };
+        await send("rename", `${planet.name} → ${newName}`, payload, async () => {
+          history.push(record);
+          await storage.set(W.RENAMES_KEY, history);
+        });
+        const verifiedDoc = await getDocument(renameUrl);
+        const option = [...W.renameForm(verifiedDoc).elements.namedItem("planeta").options].find(o => o.value === planet.id);
+        if (C.clean(option?.textContent) !== newName) throw new Error(`${planet.name}: premenovanie sa nepodarilo overiť.`);
+        record.state = "done";
+        await storage.set(W.RENAMES_KEY, history);
+        await verified(`${planet.name} → ${newName}`);
+        planet.name = newName;
+        await deps.renamed(planet.id, newName);
+      }
+      for (const planet of selected) {
+        check();
+        const doc = await getDocument(buildingsUrl);
+        const fresh = W.readPlanets(doc, buildingsUrl, targets).find(p => p.id === planet.id && p.name === planet.name);
+        if (!fresh) throw new Error(`${planet.name}: planéta sa nenašla.`);
+        const max = cityTarget(doc, fresh), amount = max - fresh.cities;
+        if (amount <= 0) { log(`Vojna · zaplátanie: ${planet.name} má mestá na maxime.`); continue; }
+        const payload = buildingPayload(doc, buildingsUrl, fresh, { mest: amount });
+        await send("cities", `${planet.name}: +${amount} miest`, payload);
+        const afterDoc = await getDocument(buildingsUrl);
+        const after = W.readPlanets(afterDoc, buildingsUrl, targets).find(p => p.id === planet.id && p.name === planet.name);
+        if (!after || after.cities !== max) throw new Error(`${planet.name}: stavba miest sa nepotvrdila.`);
+        await verified(`${planet.name}: ${max} miest`);
+      }
+      check();
+      const before = await tradeSnapshot(tradeUrl, getDocument);
+      if (before.offers && before.room) {
+        const form = [...before.doc.forms].find(f => f.elements.namedItem("naplnitMojeNabidky"));
+        const payload = formPayload(form, tradeUrl, "naplnitMojeNabidky");
+        await send("population", "hromadné doplnenie obyvateľov zo všetkých vlastných ponúk", payload);
+        const after = await tradeSnapshot(tradeUrl, getDocument);
+        const moved = before.offers - after.offers;
+        if (moved <= 0 || moved > before.offers || before.room - after.room !== moved) {
+          throw new Error("Hromadný presun obyvateľov sa nepodarilo jednoznačne overiť.");
+        }
+        await verified(`presun ${moved.toLocaleString("sk-SK")} obyvateľov`);
+        if (after.offers && after.room) throw new Error("Hra ponechala voľné ponuky aj kapacity; skontroluj výsledok.");
+      } else {
+        log("Vojna · zaplátanie: žiadni dostupní obyvatelia v ponukách alebo žiadna voľná kapacita.");
+      }
+      for (const planet of selected) {
+        check();
+        const doc = await getDocument(buildingsUrl);
+        const fresh = K.readPlanets(doc).find(p => p.id === planet.id && p.name === planet.name);
+        if (!fresh) throw new Error(`${planet.name}: planéta sa nenašla.`);
+        const config = K.settings({ sdi: { enabled: true, target: targets.sdi },
+          bs: { enabled: true, target: targets.bs }, parks: { enabled: false, target: 0 } });
+        const report = K.calculate(fresh, config);
+        if (!report.matches) { log(`Vojna · zaplátanie: ${planet.name} už spĺňa obranu.`); continue; }
+        const plan = K.construction(report);
+        const payload = buildingPayload(doc, buildingsUrl, fresh, {
+          vyroben: plan.demolish ? -plan.demolish : "", sdi: report.missing.sdi || "", bs: report.missing.bs || ""
+        });
+        await send("defense", `${planet.name}: +${report.missing.sdi} SDI, +${report.missing.bs} BS, −${plan.demolish} výroben`, payload);
+        const after = K.readPlanets(await getDocument(buildingsUrl)).find(p => p.id === planet.id && p.name === planet.name);
+        if (!after || ["sdi", "bs", "parks", "factories"].some(key => after[key] !== plan[key])) {
+          throw new Error(`${planet.name}: stavba obrany sa nepotvrdila.`);
+        }
+        await verified(`${planet.name}: obrana`);
+      }
+      return selected;
+    });
+  }
+
+  const api = { PENDING, formPayload, buildingPayload, cityTarget, ownOffers, tradeSnapshot, run };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.SGOWarRepair = api;
 })(globalThis);
 
 (function (root) {
@@ -5437,11 +5758,11 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
   $("#sgo-back").addEventListener("click", () => showFeature("home"));
   $("#sgo-open-attacks").addEventListener("click", () => showFeature("attacks"));
   $("#sgo-open-population").addEventListener("click", () => showFeature("population"));
-  population = globalThis.SGOPopulation.mount($("#sgo-population-feature"), { getDocument, log, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking, revealGame });
+  population = globalThis.SGOPopulation.mount($("#sgo-population-feature"), { getDocument, log, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !war?.isWorking && !intel?.isWorking && !missions?.isWorking, revealGame });
   $("#sgo-open-parks").addEventListener("click", () => showFeature("parks"));
   parks = globalThis.SGOParks.mount($("#sgo-parks-feature"), {
     getDocument, postDocument: (url, body, options) => getDocument(url, { ...options, method: "POST", body }),
-    storage, log, canEdit: () => !run?.active && !busy && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking, revealGame,
+    storage, log, canEdit: () => !run?.active && !busy && !rename?.isWorking && !war?.isWorking && !intel?.isWorking && !missions?.isWorking, revealGame,
     navigate: async url => { await flushWrites(); location.assign(url); }
   });
   $("#sgo-open-sectors").addEventListener("click", () => showFeature("sectors"));
@@ -5461,7 +5782,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
   });
   war = globalThis.SGOWar.mount($("#sgo-war-defense-panel"), {
     getDocument, postDocument: (url, body) => getDocument(url, { method: "POST", body }),
-    storage, log, revealGame, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking,
+    storage, log, revealGame, canEdit: () => !run?.active && !busy && !population?.isWorking && !parks?.isWorking && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking,
     navigate: async url => { await flushWrites(); location.assign(url); }
   });
   rename = globalThis.SGORename.mount($("#sgo-rename-feature"), {

@@ -392,6 +392,8 @@ test("defense settings persist, recalculate existing planets and prefill only co
   const defenseRow = container.querySelector("#sgo-war-planets").children[0];
   assert.equal(defenseRow.children[4].textContent, "SDI 50 · BS 100");
   assert.equal(defenseRow.children[5].children[1].textContent, "Premenovať");
+  assert.equal(defenseRow.children[5].children[2].textContent, "Zaplátať");
+  assert.equal(container.querySelector("#sgo-war-repair-all").disabled, false);
   await defenseRow.children[5].children[0].listeners.click();
   assert.match(destination, /page=planety$/);
   assert.deepEqual(

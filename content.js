@@ -646,11 +646,11 @@
   $("#sgo-back").addEventListener("click", () => showFeature("home"));
   $("#sgo-open-attacks").addEventListener("click", () => showFeature("attacks"));
   $("#sgo-open-population").addEventListener("click", () => showFeature("population"));
-  population = globalThis.SGOPopulation.mount($("#sgo-population-feature"), { getDocument, log, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking, revealGame });
+  population = globalThis.SGOPopulation.mount($("#sgo-population-feature"), { getDocument, log, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !war?.isWorking && !intel?.isWorking && !missions?.isWorking, revealGame });
   $("#sgo-open-parks").addEventListener("click", () => showFeature("parks"));
   parks = globalThis.SGOParks.mount($("#sgo-parks-feature"), {
     getDocument, postDocument: (url, body, options) => getDocument(url, { ...options, method: "POST", body }),
-    storage, log, canEdit: () => !run?.active && !busy && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking, revealGame,
+    storage, log, canEdit: () => !run?.active && !busy && !rename?.isWorking && !war?.isWorking && !intel?.isWorking && !missions?.isWorking, revealGame,
     navigate: async url => { await flushWrites(); location.assign(url); }
   });
   $("#sgo-open-sectors").addEventListener("click", () => showFeature("sectors"));
@@ -670,7 +670,7 @@
   });
   war = globalThis.SGOWar.mount($("#sgo-war-defense-panel"), {
     getDocument, postDocument: (url, body) => getDocument(url, { method: "POST", body }),
-    storage, log, revealGame, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking,
+    storage, log, revealGame, canEdit: () => !run?.active && !busy && !population?.isWorking && !parks?.isWorking && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking,
     navigate: async url => { await flushWrites(); location.assign(url); }
   });
   rename = globalThis.SGORename.mount($("#sgo-rename-feature"), {

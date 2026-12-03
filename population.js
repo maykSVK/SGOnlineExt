@@ -472,7 +472,7 @@
     $("#sgo-pop-load").addEventListener("click", refresh);
     $("#sgo-pop-fill-workers").addEventListener("click", fillUnemployedFromOP);
     $("#sgo-pop-fill-mode").addEventListener("change", updateFillButton);
-    return { refresh, fillUnemployedFromOP };
+    return { refresh, fillUnemployedFromOP, get isWorking() { return fillingWorkers || loading; } };
   }
   const api = { occupancy, readBuildings, readGrowth, readTrade, loadTradePages, readOffers, nextOfferTransfer, calculate, snapshot, fill, mount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

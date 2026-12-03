@@ -204,8 +204,26 @@ miest sa predvyplni iba vtedy, ak ho hra v zozname planét zobrazi. Nic sa
 neodosiela automaticky; pred odoslanim skontroluj planetu, pocty aj cenu.
 Prehlad planet neposkytuje maximum miest na kazdej planete, preto sa tato
 hodnota zobrazi ako nezname a addon nevypocitava ani nepredvyplna ich deficit.
-Sekcia nevybera ani nespusta utoky na inych hracov. Premenovanie odosle iba
-po kliknuti na **Premenovat**; armada a stavby zostavaju rucne potvrdzovane.
+Sekcia nevybera ani nespusta utoky na inych hracov.
+
+**Zaplatat** pri planete alebo **Zaplatat vsetky diery** priamo odosle zmeny:
+najprv premenuje vybrane planety, potom na nich dostavia chybajuce mesta.
+Nasledne pouzije hernu hromadnu akciu na naplnenie **vsetkych** planet
+nezamestnanymi z vlastnych ponuk a dostavia chybajuce SDI a BS podla minim
+Vojny. Ak nie je miesto, zrusi len potrebny pocet vyrobni; ak ich nie je
+dostatok, zastavi sa. Premenovanie, stavba a presun sa overuju cerstvym stavom
+hry; ak nieco nie je mozne overit, postup sa zastavi. Herny udaj bez uvedeneho
+maxima miest sa pri zaplatani povazuje za plny iba pri zelenom oznaceni hry.
+Medzi odoslaniami su nahodne prestavky; tlacidlo **Zastavit** neprerusi uz
+odoslanu akciu ani nevrati vykonane zmeny.
+
+Pri neistej odpovedi sa dalsie zaplatanie zablokuje aj po obnoveni stranky.
+Over skutocny stav v hre a az potom pouzi **Potvrdil som kontrolu**; potvrdenie
+moze umoznit opakovanie akcie. Suvisiace operacie su v tej istej karte
+blokovane pocas zaplatania; Web Locks chrania pred subeznym zaplatanim,
+premenovanim a hromadnou dostavbou v inej karte. Nepouzivaj sucasne ine
+herne okna na presun obyvatelov alebo zmenu opravovanych planet.
+**Predvyplnit** a presun armady nadalej vyzaduju rucne potvrdenie v hre.
 
 #### Premenovanie planet
 
