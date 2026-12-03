@@ -117,7 +117,7 @@
 #sgo-addon .sgo-feature-card { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; min-height: 48px; text-align: left; padding: 7px; margin: 0; }
 #sgo-addon .sgo-feature-card > span:nth-child(2) { flex: 1; min-width: 0; }
 #sgo-addon .sgo-feature-card strong { display: block; font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
-#sgo-addon[data-feature=missions]:not([data-mobile=true]):has(.sgo-body:not([hidden])) { width: min(760px, calc(100vw - 32px)); height: min(850px, calc(100dvh - 32px)); }
+#sgo-addon[data-feature=missions]:not([data-mobile=true]):has(.sgo-body:not([hidden])) { width: min(380px, calc(100vw - 32px)); height: min(850px, calc(100dvh - 32px)); }
 #sgo-addon[data-feature=missions] .sgo-body { flex: 1; overflow: hidden; }
 #sgo-addon[data-feature=missions] .sgo-navigation { flex-shrink: 0; }
 #sgo-addon #sgo-missions-feature { flex: 1; min-height: 0; }
@@ -130,6 +130,7 @@
 #sgo-addon .sgo-missions-badge { padding: 4px 8px; border: 1px solid #65dec333; border-radius: 6px; color: #a4ead8; background: #65dec30d; font-size: 10px; white-space: nowrap; }
 #sgo-addon .sgo-missions-card, #sgo-addon .sgo-missions-progress { min-width: 0; padding: 10px; border: 1px solid #33475e; border-radius: 10px; background: #152136; }
 #sgo-addon .sgo-missions-card-heading { display: flex; align-items: flex-start; gap: 8px; }
+#sgo-addon .sgo-missions-card-heading > div { min-width: 0; overflow-wrap: anywhere; }
 #sgo-addon .sgo-missions-number { display: grid; place-items: center; flex: 0 0 22px; height: 22px; border: 1px solid #65dec344; border-radius: 6px; background: #65dec311; color: var(--sgo-accent); font-size: 10px; font-weight: 700; }
 #sgo-addon .sgo-missions :is(h3,h4) { margin: 0; color: var(--sgo-text); font-size: 13px; line-height: 1.4; }
 #sgo-addon .sgo-missions h3.sgo-missions-section-title { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #33475e; color: var(--sgo-accent); font-size: 14px; }
@@ -143,6 +144,7 @@
 #sgo-addon .sgo-ships-selection { min-width: 0; margin: 7px 0 0; padding: 6px; border: 1px solid #33475e; border-radius: 7px; color: #c8d8e9; font-size: 11px; }
 #sgo-addon .sgo-ships-selection legend { padding: 0 5px; font-weight: 600; }
 #sgo-addon .sgo-ship-item, #sgo-addon .sgo-ship-mission { display: flex; align-items: flex-start; gap: 8px; padding: 6px; line-height: 1.45; }
+#sgo-addon :is(.sgo-ship-item,.sgo-ship-mission) > span { min-width: 0; overflow-wrap: anywhere; }
 #sgo-addon .sgo-ship-item input, #sgo-addon .sgo-ship-mission input { flex: 0 0 auto; margin: 2px 0 0; }
 #sgo-addon .sgo-ship-mission + .sgo-ship-mission { border-top: 1px solid #33475e; }
 #sgo-addon .sgo-ship-mission strong { color: #b0f4e3; overflow-wrap: anywhere; }
