@@ -19,7 +19,8 @@ test("mission controls sit side by side above a separately scrollable log", () =
   assert.match(css, /\[data-feature=missions\]:not\(\[data-mobile=true\]\):has\(\.sgo-body:not\(\[hidden\]\)\)\s*\{[^}]*width:\s*min\(380px,\s*calc\(100vw - 32px\)\)/);
   assert.match(css, /\.sgo-missions-workspace\s*\{[^}]*grid-template-rows:\s*minmax\(0,\s*55fr\)\s+minmax\(140px,\s*45fr\)/);
   assert.match(css, /\.sgo-missions-controls\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)[^}]*overflow:\s*auto/);
-  assert.match(css, /\[data-mobile=true\]\s+\.sgo-missions-controls\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+  assert.match(css, /\.sgo-missions-controls\s*\{[^}]*grid-template-rows:\s*minmax\(max-content,\s*1fr\)/);
+  assert.match(css, /\[data-mobile=true\]\s+\.sgo-missions-controls\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)[^}]*grid-template-rows:\s*auto/);
   assert.match(css, /\.sgo-missions-log\s*\{[^}]*overflow:\s*auto/);
 });
 

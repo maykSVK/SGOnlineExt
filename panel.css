@@ -123,8 +123,7 @@
 #sgo-addon #sgo-missions-feature { flex: 1; min-height: 0; }
 #sgo-addon .sgo-missions { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; padding: 10px; }
 #sgo-addon .sgo-missions-workspace { display: grid; grid-template-rows: minmax(0, 55fr) minmax(140px, 45fr); gap: 8px; flex: 1; min-height: 0; }
-#sgo-addon .sgo-missions-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 10px; min-height: 0; overflow: auto; }
-#sgo-addon .sgo-missions-teams { align-self: start; }
+#sgo-addon .sgo-missions-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(max-content, 1fr); align-content: start; gap: 10px; min-height: 0; overflow: auto; }
 #sgo-addon .sgo-missions-intro { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #sgo-addon .sgo-missions-intro h2 { margin: 3px 0 0; color: var(--sgo-text); font-size: 19px; line-height: 1.2; }
 #sgo-addon .sgo-missions-badge { padding: 4px 8px; border: 1px solid #65dec333; border-radius: 6px; color: #a4ead8; background: #65dec30d; font-size: 10px; white-space: nowrap; }
@@ -174,7 +173,7 @@
 #sgo-addon .sgo-missions-log { flex: 1; min-height: 40px; margin-top: 7px; padding: 9px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #28374e; border-radius: 7px; background: #0e1c2c; color: #b7c8d9; font-size: 11px; line-height: 1.5; }
 #sgo-addon .sgo-missions-log-error { color: #ffb1a3; font-weight: 600; }
 #sgo-addon .sgo-missions-log:empty::before { content: "Zatiaľ bez udalostí."; color: var(--sgo-muted); }
-#sgo-addon[data-mobile=true] .sgo-missions-controls { grid-template-columns: minmax(0, 1fr); }
+#sgo-addon[data-mobile=true] .sgo-missions-controls { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
 #sgo-addon .sgo-feature-icon { color: var(--sgo-accent); font-size: 11px; font-weight: 400; }
 #sgo-addon #sgo-population-feature { padding: 16px 20px; }
 #sgo-addon .sgo-feature-heading h3 { margin: 5px 0 0; font-size: 19px; color: var(--sgo-text); text-align: left; }
