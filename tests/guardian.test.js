@@ -68,12 +68,29 @@ test("advent checks the Prague calendar day and distinguishes claimed, available
   assert.equal(G.isAdventMonth(now), true);
   assert.equal(G.isAdventMonth(Date.parse("2026-11-30T22:30:00Z")), false);
   assert.equal(G.isAdventMonth(Date.parse("2026-11-30T23:30:00Z")), true);
-  const doc = state => ({ querySelectorAll: () => Array.from({ length: 24 }, (_, i) => ({
-    querySelector: selector => i !== 0 ? null : selector.includes("getByDay") ? state.input : state.claimed ? {} : null
+  const doc = (state, day = 1) => ({ querySelectorAll: () => Array.from({ length: 24 }, (_, i) => ({
+    querySelector: selector => {
+      if (i !== day - 1) return null;
+      if (selector === 'input[name="getByDay"]') return state.input || null;
+      if (selector === ".door") return state.closed ? {} : null;
+      if (selector === ".doorway") return state.doorway ? {
+        textContent: state.text || "", firstElementChild: state.child ? {} : null,
+        querySelector: selector => selector === "input, button" && state.otherControl ? {} : null
+      } : null;
+      return null;
+    }
   })) });
-  assert.equal(G.readAdvent(doc({ claimed: true }), now).status, "ok");
+  assert.equal(G.readAdvent(doc({ doorway: true, text: "1x", child: true }), now).status, "ok");
   assert.equal(G.readAdvent(doc({ input: { value: "1", disabled: false } }), now).status, "action");
   assert.equal(G.readAdvent(doc({ input: { value: "1", disabled: true } }), now).status, "unknown");
+  const fourth = Date.parse("2026-12-04T06:00:00Z");
+  assert.equal(G.readAdvent(doc({ doorway: true, text: "12 000", child: true }, 4), fourth).status, "ok");
+  assert.equal(G.readAdvent(doc({ doorway: true, child: true }, 4), fourth).status, "ok");
+  assert.equal(G.readAdvent(doc({ doorway: true, text: "Ľubovoľná odmena" }, 4), fourth).status, "ok");
+  assert.equal(G.readAdvent(doc({ doorway: true, text: "12 000", closed: true }, 4), fourth).status, "unknown");
+  assert.equal(G.readAdvent(doc({ doorway: true, text: "12 000", input: { value: "4", disabled: true } }, 4), fourth).status, "unknown");
+  assert.equal(G.readAdvent(doc({ doorway: true, otherControl: true, text: "Vybrať" }, 4), fourth).status, "unknown");
+  assert.equal(G.readAdvent(doc({ doorway: true }, 4), fourth).status, "unknown");
   assert.throws(() => G.readAdvent({ querySelectorAll: () => [] }, now), /kompletný/);
   assert.equal(G.readAdvent(doc({}), Date.parse("2026-12-25T10:00:00Z")).status, "ok");
 });
@@ -284,7 +301,8 @@ test("one explicit refresh checks all pages; history errors never replace casino
         querySelector: selector => badRanking ? null : rankingDoc().querySelector(selector),
         querySelectorAll: selector => selector === "tr" ? targetRows :
           selector === "#home ul.doors > li" && url.includes("akce=advent") ?
-            Array.from({ length: 24 }, (_, i) => ({ querySelector: s => i === 0 && s === ".doorway .adventPln" ? {} : null })) : [],
+            Array.from({ length: 24 }, (_, i) => ({ querySelector: s => i === 0 && s === ".doorway"
+              ? { textContent: "1x", firstElementChild: {}, querySelector: () => null } : null })) : [],
         body: { cloneNode: () => ({ querySelectorAll: () => [] }) },
         createTreeWalker: () => {
           let read = false;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         StarGame pomocnik
 // @namespace    https://github.com/maykSVK/SGOnlineExt
-// @version      0.7.16
+// @version      0.7.17
 // @description  StarGame helper for army, planet readiness and other game features.
 // @homepageURL  https://github.com/maykSVK/SGOnlineExt
 // @match        https://stargame-online.cz/www/game.php*
@@ -1754,7 +1754,11 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     const door = doors[day - 1];
     const input = door.querySelector('input[name="getByDay"]');
     if (input && input.value === String(day) && !input.disabled) return { status: "action", text: "Dnešná odmena čaká na vyzdvihnutie" };
-    if (!input && door.querySelector(".doorway .adventPln")) return { status: "ok", text: "Dnešná odmena vyzdvihnutá" };
+    const doorway = door.querySelector(".doorway");
+    if (!input && !door.querySelector(".door") && doorway && !doorway.querySelector("input, button") &&
+      (C.clean(doorway.textContent) || doorway.firstElementChild)) {
+      return { status: "ok", text: "Dnešná odmena vyzdvihnutá" };
+    }
     return { status: "unknown", text: "Stav dnešnej odmeny neznámy" };
   }
   function displayState(key, entry, now = Date.now()) {

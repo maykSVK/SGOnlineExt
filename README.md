@@ -61,7 +61,8 @@ nezablokuje ostatne; chyba nacitania, prihlasenia alebo overenia zastavi
 postup bez automatickeho opakovania. Chyba historie nezmeni rozpoznany stav
 stavky a nepreskoci NN. Zachovana lokalna historia sa moze stale synchronizovat.
 V decembri sa navyse skontroluje adventny kalendar a zobrazi sa, ci je dnesna
-odmena vybrata alebo dostupna. Kontrola odmenu nevybera; nerozpoznany stav
+odmena vybrata alebo dostupna. Vyzdvihnutie sa rozpozna podla otvoreneho policka,
+nie podla druhu odmeny. Kontrola odmenu nevybera; nerozpoznany stav
 oznaci ako neznamy. Po 24. decembri uvadza, ze kalendar skoncil.
 Udaje bonusu z ineho dna, stavky starsie ako sest hodin a stavy Valy/Odysseana
 starsie ako hodinu su oznacene ako
