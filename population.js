@@ -92,7 +92,7 @@
     if (!Object.keys(result).length) throw new Error("Nenašiel som zoznam planét v Obchod > Nezaměstnaní.");
     return result;
   }
-  async function loadTradePages(url, getDocument) {
+  async function loadTradePages(url, getDocument, onPage = () => {}) {
     const pages = [];
     const visited = new Set();
     let next = url;
@@ -102,6 +102,7 @@
       const doc = await getDocument(next);
       readTrade(doc);
       pages.push(doc);
+      onPage(pages.length);
       const link = [...doc.querySelectorAll("a[href]")].find(anchor => C.clean(anchor.textContent) === ">>");
       if (!link) break;
       const candidate = new URL(link.getAttribute("href"), next);
@@ -258,6 +259,7 @@
       </select>
       <a href="game.php?page=planety">Stavění</a><a href="game.php?page=obchod">Nezaměstnaní</a></div>
       <p id="sgo-pop-status" class="sgo-hint" role="status">Načítaj aktuálne stavby, denné prírastky a voľnú kapacitu obyvateľov.</p>
+      ${C.progressMarkup("sgo-pop-progress")}
       <div class="sgo-pop-scroll"><label class="sgo-pop-label" for="sgo-pop-planet">Planéta</label><select id="sgo-pop-planet" disabled></select>
       <div id="sgo-pop-report"></div><div id="sgo-pop-list"></div></div>`;
     const $ = selector => container.querySelector(selector);
@@ -357,6 +359,9 @@
     }
     $("#sgo-pop-planet").addEventListener("change", () => { selected = $("#sgo-pop-planet").value; nativeSelection = false; showReport(); refresh(); });
     async function load() {
+      const progress = (phase, completed, total, detail, state = "running") => {
+        if (!fillingWorkers) C.showProgress(container, "sgo-pop-progress", { phase, completed, total, detail, state });
+      };
       try {
         if (!canEdit()) throw new Error("Najprv zastav sériu útokov a počkaj na dokončenie načítania.");
         loading = true;
@@ -367,9 +372,13 @@
         $("#sgo-pop-list").replaceChildren();
         reports = [];
         message("Načítavam Stavění, Druhy planét a Nezaměstnané. Nič neodosielam.");
+        progress("Prepočet planét", 0, 3, "Načítavam stavby.");
         const buildingDoc = await getDocument(new URL("game.php?page=planety", location.href).href);
+        progress("Prepočet planét", 1, 3, "Načítavam druhy planét.");
         const typesDoc = await getDocument(new URL("game.php?page=planety&s=typy", location.href).href);
-        const tradePages = await loadTradePages(new URL("game.php?page=obchod", location.href).href, getDocument);
+        progress("Prepočet planét", 2, 3, "Načítavam nezamestnaných.");
+        const tradePages = await loadTradePages(new URL("game.php?page=obchod", location.href).href, getDocument,
+          count => progress("Načítanie nezamestnaných", count, null, `Prejdených stránok: ${count}.`));
         const allReports = snapshot(buildingDoc, typesDoc, tradePages);
         latestOffers = readOffers(tradePages[0]);
         rankedReports = [...allReports].sort((a, b) =>
@@ -405,8 +414,9 @@
         message(reports.length
           ? `Prepočítaných ${allReports.length} planét · zostáva ${reports.length} na dostavanie. Poradie podľa narodených pri ideálnom zaľudnení, najviac navrchu. Hotové planéty sú skryté. ${new Date().toLocaleTimeString("sk-SK")}`
           : "Všetky planéty majú cieľový počet výroben alebo viac. Nie je čo dostavať.");
+        progress("Prepočet planét", 3, 3, `Prepočítaných planét: ${allReports.length}.`, "done");
         return true;
-      } catch (error) { message(error.message, true); log(`Zaľudnenie: ${error.message}`, "error"); return false; }
+      } catch (error) { progress("Prepočet prerušený", 0, null, error.message, "error"); message(error.message, true); log(`Zaľudnenie: ${error.message}`, "error"); return false; }
       finally {
         loading = false;
         $("#sgo-pop-load").disabled = fillingWorkers;
@@ -415,10 +425,14 @@
     }
     async function fillUnemployedFromOP() {
       if (fillingWorkers || loading) return;
+      let count = 0, totalMoved = 0;
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-pop-progress",
+        { phase: "Dopĺňanie nezamestnaných", completed: count, total: null, detail, state });
       try {
         if (!canEdit()) throw new Error("Najprv zastav sériu útokov a počkaj na dokončenie načítania.");
         if (!rankedReports.length && !await refresh()) return;
         fillingWorkers = true;
+        progress("Načítavam ponuky.");
         $("#sgo-pop-load").disabled = true;
         $("#sgo-pop-fill-workers").disabled = true;
         const mode = currentMode();
@@ -428,14 +442,12 @@
         let step = nextOfferTransfer(offers, rankedReports, mode);
         if (!step) {
           message("Na obchodnej planéte nie sú žiadni nezamestnaní pre zvolený režim.");
+          progress("Žiadne dostupné presuny.", "done");
           return;
         }
-        let count = 0;
-        let totalMoved = 0;
         while (step) {
           if (!canEdit()) throw new Error("Operácia bola prerušená inou akciou.");
-          count++;
-          totalMoved += step.transferred;
+          progress(`Presúvam na ${step.planetName} · dokončených presunov: ${count}.`);
           message(`Presúvam nezamestnaných na ${step.planetName} (~${fmt(step.transferred)} ľudí, zostáva na OP: ${fmt(step.available)})…`);
           log(`Zaľudnenie (${mode === "capacity" ? "do maxima" : "ideál"}): presúvam nezamestnaných z OP (ponuka #${step.offerId}) na ${step.planetName} (~${fmt(step.transferred)} ľudí).`);
           tradeDoc = await postTrade(tradeUrl, {
@@ -443,6 +455,9 @@
             planeta: step.optionValue,
             presun: "Přesunout"
           });
+          count++;
+          totalMoved += step.transferred;
+          progress(`Dokončených presunov: ${count} · približne ${fmt(totalMoved)} ľudí.`);
           offers = readOffers(tradeDoc);
           latestOffers = offers;
           step = nextOfferTransfer(offers, rankedReports, mode);
@@ -451,11 +466,14 @@
             if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs));
           }
         }
-        await refresh();
+        progress(`Presuny dokončené: ${count}. Obnovujem údaje.`);
+        if (!await refresh()) throw new Error("Presuny prebehli, ale následný prepočet sa nepodaril.");
         const doneMsg = `Doplnení nezamestnaní na ${count} planét (~${fmt(totalMoved)} ľudí).`;
         message(doneMsg);
         log(`Zaľudnenie: ${doneMsg}`);
+        progress(doneMsg, "done");
       } catch (error) {
+        progress(error.message, "error");
         message(error.message, true);
         log(`Zaľudnenie: ${error.message}`, "error");
       } finally {

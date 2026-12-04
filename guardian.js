@@ -315,6 +315,8 @@
         <button type="button" id="sgo-nn-stop" disabled>Stop</button>
       </div>
       <p class="sgo-note" id="sgo-guardian-status" role="status">Iba ručná kontrola · bez herných akcií.</p>
+      ${C.progressMarkup("sgo-guardian-progress")}
+      ${C.progressMarkup("sgo-nn-progress")}
       <details class="sgo-nn-settings"><summary>Evidencia NN</summary>
         <div class="sgo-nn-content">
           <section class="sgo-nn-card sgo-nn-overview" aria-label="Prehľad odhadov">
@@ -569,6 +571,10 @@
       if (checking) return;
       checking = true; $("#sgo-guardian-refresh").disabled = true;
       const errors = [];
+      let completed = 0, total = null;
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-guardian-progress",
+        { phase: "Kontrola prehľadu", completed, total, detail, state });
+      progress("Pripravujem kontrolu.");
       try {
         await ready;
         if (!restored) throw new Error("Uložené údaje sa nepodarilo načítať.");
@@ -577,9 +583,12 @@
           ["ranking", (_text, doc) => readRanking(doc)], ["vala", (_text, doc) => readTarget(doc, "vala")],
           ["odyssean", (_text, doc) => readTarget(doc, "odyssean")], ["runner", (_text, doc) => readRunner(doc)]];
         if (isAdventMonth(calendarNow())) checks.push(["advent", (_text, doc) => readAdvent(doc, calendarNow())]);
+        total = checks.length + (config.id && config.token ? 1 : 0);
+        progress("Načítavam herné stránky.");
         for (const [key, read] of checks) {
           if (!canEdit()) throw new Error("Prebieha iná operácia. Kontrola zastavená.");
           $("#sgo-guardian-status").textContent = `Kontrolujem ${{ bonus: "bonus", casino: "Herňu", nn: "NN", ranking: "TOP 3", vala: "Valu", odyssean: "Odysseana", runner: "Runnera", advent: "Advent" }[key]}…`;
+          progress($("#sgo-guardian-status").textContent);
           let doc;
           try { doc = await getDocument(new URL(routes[key], location.href).href); }
           catch (error) {
@@ -606,9 +615,11 @@
           }
           render();
           await storage.set("sgo-guardian", state);
+          completed++; progress($("#sgo-guardian-status").textContent);
         }
         if (config.id && config.token) {
           $("#sgo-lottery-sync").textContent = "Synchronizujem…";
+          progress("Synchronizujem históriu.");
           try {
             history = await syncHistory(config, history);
             await storage.set("sgo-lottery-history", history);
@@ -618,10 +629,13 @@
             $("#sgo-lottery-sync").textContent = `Nesynchronizované: ${error.message}`;
             errors.push(error.message); log(`Gist: ${error.message}`, "error");
           }
+          completed++;
         } else $("#sgo-lottery-sync").textContent = "Iba lokálna história · nastav Gist ID a token.";
         $("#sgo-guardian-status").textContent = errors.length ? `Časť kontroly zlyhala: ${errors.join(" ")}` : "Aktualizované · ďalšia kontrola iba po kliknutí.";
+        progress($("#sgo-guardian-status").textContent, errors.length ? "error" : "done");
       } catch (error) {
         $("#sgo-guardian-status").textContent = `Kontrola zastavená: ${error.message}`;
+        progress(error.message, "error");
         log(`Kontroly: ${error.message}`, "error");
       } finally { checking = false; $("#sgo-guardian-refresh").disabled = false; }
     });
@@ -675,12 +689,21 @@
         log(`Herňa: ${error.message}`, "error");
       }
     });
-    function stopNNWatch(message = "Sledovanie NN zastavené.") {
+    function showNNProgress(watch, detail, state = "running") {
+      const confirming = watch?.confirmations > 0;
+      C.showProgress(container, "sgo-nn-progress", {
+        phase: confirming ? "Overovanie novej ponuky NN" : "Sledovanie NN",
+        completed: watch?.confirmations || 0, total: confirming ? 3 : null, detail, state
+      });
+    }
+    function stopNNWatch(message = "Sledovanie NN zastavené.", state = "stopped") {
+      const watch = readNNWatch();
       clearTimeout(nnTimer);
       nnTimer = null;
       writeNNWatch(null);
       render();
       $("#sgo-guardian-status").textContent = message;
+      showNNProgress(watch, message, state);
       log(`NN: ${message}`);
     }
     async function stepNNWatch(watch) {
@@ -715,12 +738,14 @@
           render();
           showNNAlert(document, details);
           $("#sgo-guardian-status").textContent = `POTVRDENÉ NOVÉ NN (${details.length})! Klikni kamkoľvek pre zatvorenie upozornenia.`;
+          showNNProgress(watch, $("#sgo-guardian-status").textContent, "done");
           log(`NN: POTVRDENÉ 3× po sebe! Nové ponuky v obchode: ${details.join(", ")}.`, "success");
           return;
         }
         writeNNWatch(watch);
         const fastDelay = delayFn("confirm");
         $("#sgo-guardian-status").textContent = `Zachytené nové NN (${watch.confirmations}/3) · okamžité overenie…`;
+        showNNProgress(watch, $("#sgo-guardian-status").textContent);
         log(`NN: zachytená nová ponuka (${watch.confirmations}/3): ${details.join(", ")}. Okamžitý kontrolný refresh.`);
         nnTimer = setTimeout(() => {
           navigate(new URL(nnDestination, location.href).href);
@@ -737,6 +762,7 @@
       const waitMs = delayFn("human");
       const sec = (waitMs / 1000).toFixed(1);
       $("#sgo-guardian-status").textContent = `Sledujem NN (základ: ${current.length}) · ďalší refresh o ${sec} s…`;
+      showNNProgress(watch, $("#sgo-guardian-status").textContent);
       nnTimer = setTimeout(() => {
         navigate(new URL(nnDestination, location.href).href);
       }, waitMs);
@@ -745,6 +771,7 @@
       try {
         const watch = readNNWatch();
         if (!watch?.active) return;
+        showNNProgress(watch, "Obnovujem sledovanie NN.");
         await ready;
         if (!restored) throw new Error("Evidenciu NN sa nepodarilo načítať.");
         render();
@@ -755,7 +782,7 @@
         }
         await stepNNWatch(watch);
       } catch (error) {
-        stopNNWatch(`Sledovanie zastavené: ${error.message}`);
+        stopNNWatch(`Sledovanie zastavené: ${error.message}`, "error");
         log(`NN: ${error.message}`, "error");
       }
     }
@@ -768,6 +795,7 @@
         if (!canEdit()) throw new Error("Najprv zastav útoky a počkaj na dokončenie operácie.");
         const watch = { active: true, baseline: isPlanetMarket(location.href) ? readMarketOffers(document) : null, confirmations: 0 };
         writeNNWatch(watch);
+        showNNProgress(watch, "Spúšťam sledovanie NN.");
         render();
         if (!isPlanetMarket(location.href)) {
           log("NN: spúšťam sledovanie a otváram Obchod > Planéty.");
@@ -780,6 +808,7 @@
         writeNNWatch(null);
         render();
         $("#sgo-guardian-status").textContent = `NN: ${error.message}`;
+        showNNProgress(null, error.message, "error");
         log(`NN: ${error.message}`, "error");
       }
     });

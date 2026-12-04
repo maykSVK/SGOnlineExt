@@ -27,6 +27,7 @@
       <div class="sgo-rename-tools"><input id="sgo-rename-search" type="search" placeholder="Hľadať planétu" aria-label="Hľadať planétu">
       <button type="button" id="sgo-rename-refresh">Obnoviť</button></div>
       <p id="sgo-rename-status" class="sgo-hint" role="status">Načítaj zoznam planét.</p>
+      ${C.progressMarkup("sgo-rename-progress")}
       <div id="sgo-rename-list" class="sgo-rename-list" role="list" aria-label="Planéty" tabindex="0"></div>`;
     const $ = selector => container.querySelector(selector);
     const url = params => {
@@ -81,8 +82,13 @@
       working = true;
       render();
       status("Načítavam planéty…");
+      let completed = 0;
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-rename-progress",
+        { phase: "Načítanie planét", completed, total: 2, detail, state });
+      progress("Overujem hráča.");
       try {
         const currentOwner = W.readOwner(await getDocument(url({ page: "prehled" })));
+        completed = 1; progress("Načítavam planéty.");
         await W.withRenameLock(async () => {
           const currentPlanets = readPlanets(await getDocument(planetUrl()));
           const currentHistory = W.readRenameHistory(await storage.get(W.RENAMES_KEY));
@@ -101,7 +107,9 @@
         });
         await onRenamed();
         status(`Načítaných ${planets.length} planét.`);
+        completed = 2; progress(`Načítaných planét: ${planets.length}.`, "done");
       } catch (error) {
+        progress(error.message, "error");
         status(`Načítanie zlyhalo: ${error.message}`, true);
         log(`Premenovanie planét: načítanie zlyhalo: ${error.message}`, "error");
       } finally { working = false; render(); }
@@ -111,10 +119,15 @@
       working = true;
       render();
       let record, sent = false;
+      let completed = 0;
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-rename-progress",
+        { phase: "Premenovanie planéty", completed, total: 4, detail, state });
+      progress("Overujem hráča.");
       try {
         await W.withRenameLock(async () => {
           const currentOwner = W.readOwner(await getDocument(url({ page: "prehled" })));
           if (currentOwner !== owner) throw new Error("Prihlásený hráč sa zmenil; obnov zoznam.");
+          completed = 1; progress("Kontrolujem formulár.");
           const currentHistory = W.readRenameHistory(await storage.get(W.RENAMES_KEY));
           if (currentHistory.some(item => item.owner === owner && item.planetId === planet.id && item.state === "pending")) {
             throw new Error("Predchádzajúce premenovanie má neistý výsledok; obnov zoznam.");
@@ -134,8 +147,10 @@
           await storage.set(W.RENAMES_KEY, currentHistory);
           history = currentHistory;
           status(`Premenúvam ${planet.name} → ${newName}…`);
+          completed = 2; progress(`Odosielam ${planet.name} → ${newName}.`);
           sent = true;
           await postDocument(action.href, body);
+          completed = 3; progress("Overujem nový názov.");
           const verified = readPlanets(await getDocument(address)).find(item => item.id === planet.id);
           if (verified?.name !== newName) {
             if (verified?.name === planet.name) {
@@ -151,9 +166,11 @@
         });
         await onRenamed();
         status(`Premenované ${planet.name} → ${newName}.`);
+        completed = 4; progress(`Premenované ${planet.name} → ${newName}.`, "done");
         log(`Premenovanie planét: ${planet.name} → ${newName}.`);
       } catch (error) {
         const uncertain = sent && record?.state === "pending" ? " Výsledok je neistý; obnov zoznam, zmenu neopakujem." : "";
+        progress(`${error.message}${uncertain}`, "error");
         status(`Premenovanie zlyhalo: ${error.message}${uncertain}`, true);
         log(`Premenovanie planét: ${error.message}${uncertain}`, "error");
       } finally { working = false; render(); }

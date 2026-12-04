@@ -156,6 +156,7 @@ class Element {
   replaceChildren(...children) { this.children = []; this.value = ""; this.append(...children); }
   addEventListener(name, fn) { this.listeners[name] = fn; }
   setAttribute(name, value) { this.attributes[name] = value; }
+  removeAttribute(name) { delete this.attributes[name]; delete this[name]; }
   scrollIntoView() { this.scrolled = true; }
 }
 function fixture(t, saved = new Map(), owner = "mayk") {
@@ -333,11 +334,15 @@ test("recon batches are bounded, resumable and keep findings when next batch fai
   await api.initialized;
   get("target").value = "Jared"; await api.load();
   assert.equal(state.reconCalls, 20);
+  assert.equal(get("progress").dataset.state, "done");
+  assert.equal(get("progress-bar").value, 20);
+  assert.equal(get("progress-bar").max, 20);
   assert.equal(get("scan-more").hidden, false);
   assert.match(get("scan-status").textContent, /Ďalšie stránky zatiaľ nie sú načítané/);
   state.reconFail = 21;
   await get("scan-more").listeners.click();
   assert.match(get("status").textContent, /Recon offline/);
+  assert.equal(get("progress").dataset.state, "error");
   assert.equal(state.saved.get(I.KEY).reports.length, 1);
   state.reconFail = null;
   state.badRecon = true;

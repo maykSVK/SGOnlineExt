@@ -57,6 +57,7 @@
         <button type="button" id="sgo-load" title="Znovu načítať limity, jednotky a planéty">Obnoviť</button>
       </div>
       <div class="sgo-status-box"><span id="sgo-state">PRIPRAVENÝ</span><div id="sgo-status" class="sgo-status" role="status"></div></div>
+      ${C.progressMarkup("sgo-attacks-progress")}
       <div class="sgo-actions"><button type="button" id="sgo-start">Spustiť útoky <span aria-hidden="true">&rarr;</span></button>
         <button type="button" id="sgo-stop">Zastaviť</button></div>
       <div class="sgo-tabs" role="tablist" aria-label="Sekcie pomocníka">
@@ -173,6 +174,10 @@
     $("#sgo-status").textContent = text;
     root.dataset.state = state;
     $("#sgo-state").textContent = { running: "PREBIEHA MISIA", loading: "NAČÍTAVAM", idle: "PRIPRAVENÝ", waiting: "COOLDOWN", error: "VYŽADUJE POZORNOSŤ" }[state];
+    if (run?.active) C.showProgress(root, "sgo-attacks-progress", {
+      phase: "Séria útokov", completed: run.completed || 0, total: null,
+      detail: `Potvrdených výsledkov: ${run.completed || 0}. ${text}`
+    });
   }
   function showTab(tab, save = true) {
     for (const name of ["attacks", "activity"]) {
@@ -260,10 +265,17 @@
     });
   }
   function stop(message, level = "info") {
+    const active = Boolean(run?.active), wasBusy = busy;
+    busy = false;
     operation++;
     clearTimeout(timer);
     clearTimeout(watchdog);
     if (run) { run.active = false; run.pending = null; }
+    if (active || wasBusy) C.showProgress(root, "sgo-attacks-progress", {
+      phase: active ? "Séria útokov" : "Načítanie útokov", completed: run?.completed || 0, total: null,
+      detail: active ? `Potvrdených výsledkov: ${run.completed || 0}. ${message}` : message,
+      state: level === "error" ? "error" : message.startsWith("Hotovo:") ? "done" : "stopped"
+    });
     status(message, level === "error" ? "error" : "idle");
     log(message, level);
     controls();
@@ -403,6 +415,10 @@
     if (busy || run?.active || parks?.isWorking || intel?.isWorking || missions?.isWorking) return;
     const ownOperation = ++operation;
     busy = true; controls(); status("Načítavam jednotky a limity zo stránky...");
+    let completed = 0, total = null;
+    const progress = (detail, state = "running") => C.showProgress(root, "sgo-attacks-progress",
+      { phase: "Načítanie útokov", completed, total, detail, state });
+    progress("Načítavam ciele a typy útokov.");
     try {
       log("Nacitavam Vesmir > Uprchlici. Ziadny utok sa pri nacitani neodosiela.");
       const refugees = await getDocument(gameUrl({ page: "vesmir", jak: "98" }));
@@ -425,6 +441,7 @@
         url: new URL(a.getAttribute("href"), location.href).href
       })).filter(a => a.id && new URL(a.url).searchParams.get("cil") === currentTarget);
       if (!definitions.length) throw new Error("Nenasiel som typy utokov a ich limity.");
+      total = definitions.length; progress("Overujem typy útokov.");
       const found = [];
       for (const definition of definitions) {
         if (ownOperation !== operation) return;
@@ -432,12 +449,14 @@
         if (ownOperation !== operation) return;
         const entry = { ...C.attackPage(doc, definition.id, definition.url, currentTarget), label: definition.label };
         found.push(entry);
+        completed++; progress(`Overený útok: ${entry.label}.`);
         log(`${entry.label}: ${entry.remaining ?? "?"}/${entry.maximum ?? "?"}; ${entry.available ? entry.fields.map(f => `${f.label}: ${f.available}`).join(", ") : entry.reason.slice(0, 300)}`);
       }
       catalog = found;
       data.catalog = found;
       drawPlans(); status("Údaje sú aktuálne. Vyber typy útokov a jednotky.", "idle");
-    } catch (error) { if (ownOperation === operation) stop(`Nacitanie zlyhalo: ${error.message}`, "error"); }
+      progress("Typy útokov načítané.", "done");
+    } catch (error) { if (ownOperation === operation) { stop(`Nacitanie zlyhalo: ${error.message}`, "error"); progress(error.message, "error"); } }
     finally { if (ownOperation === operation || !run?.active) { busy = false; controls(); } }
   }
   function schedule(delay) {
@@ -578,6 +597,7 @@
         log(`Bojovy report: ${C.clean(copy.textContent).slice(0, 4000)}`);
       }
       run.pending = null;
+      run.completed = (run.completed || 0) + 1;
       run.retries[pending.id] = 0;
       run.deadlines[pending.id] = Date.now();
       persist();
@@ -614,7 +634,7 @@
       const targetName = data.target || C.TARGET;
       if (!confirm(`Spustit ${selected.map(e => e.label).join(", ")} na ${targetName}? Pocet utokov urcuju zostavajuce limity hry. Jednotky mozu byt stratene.`)) return;
       run = {
-        active: true, target: targetName, plans: JSON.parse(JSON.stringify(data.plans)),
+        active: true, completed: 0, target: targetName, plans: JSON.parse(JSON.stringify(data.plans)),
         order: selected.map(e => e.id), labels: Object.fromEntries(selected.map(e => [e.id, e.label])),
         cursor: 0, deadlines: {}, retries: {}, pending: null, preparing: null
       };
@@ -625,7 +645,7 @@
       controls(); schedule();
     } catch (error) { stop(error.message, "error"); }
   });
-  $("#sgo-stop").addEventListener("click", () => { busy = false; stop("Zastavene pouzivatelom. Uz odoslany utok nie je mozne vratit."); });
+  $("#sgo-stop").addEventListener("click", () => stop("Zastavene pouzivatelom. Uz odoslany utok nie je mozne vratit."));
   $("#sgo-collapse").addEventListener("click", () => {
     if (touchLayout.matches) { revealGame(); return; }
     data.panelCollapsed = !data.panelCollapsed;

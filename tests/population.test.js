@@ -155,6 +155,7 @@ test("population selection follows native building form without selecting anothe
     constructor() {
       this.children = [];
       this.listeners = {};
+      this.dataset = {};
       this.value = "";
       this.classList = { toggle() {} };
     }
@@ -165,6 +166,7 @@ test("population selection follows native building form without selecting anothe
       this.value = children[0]?.value || "";
     }
     addEventListener(name, listener) { this.listeners[name] = listener; }
+    removeAttribute(name) { delete this[name]; }
     scrollIntoView() {}
   }
   const native = new Element();
@@ -254,6 +256,7 @@ test("Doplniť nezamestnaných transfers OP offers sequentially in dropdown orde
     constructor() {
       this.children = [];
       this.listeners = {};
+      this.dataset = {};
       this.value = "";
       this.disabled = false;
       this.classList = { toggle() {} };
@@ -265,6 +268,7 @@ test("Doplniť nezamestnaných transfers OP offers sequentially in dropdown orde
       this.value = children[0]?.value || "";
     }
     addEventListener(name, listener) { this.listeners[name] = listener; }
+    removeAttribute(name) { delete this[name]; }
     scrollIntoView() {}
   }
   const native = new Element();
@@ -362,6 +366,9 @@ test("Doplniť nezamestnaných transfers OP offers sequentially in dropdown orde
   assert.equal(container.querySelector("#sgo-pop-fill-workers").disabled, false, "enabled when OP has unemployed");
 
   await container.querySelector("#sgo-pop-fill-workers").listeners.click();
+  assert.equal(container.querySelector("#sgo-pop-progress").dataset.state, "done");
+  assert.match(container.querySelector("#sgo-pop-progress-detail").textContent, /2 planét/);
+  assert.equal(container.querySelector("#sgo-pop-progress-bar").hidden, true);
   assert.equal(posts.length, 2, "fills planet 2 (300M) then planet 1 (remaining 200M) and stops when OP is empty");
   assert.deepEqual(posts[0], { nabidka: "1704", planeta: "2,300000000", presun: "Přesunout" });
   assert.deepEqual(posts[1], { nabidka: "1704", planeta: "1,300000000", presun: "Přesunout" });

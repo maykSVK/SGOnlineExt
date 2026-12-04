@@ -316,6 +316,7 @@ class Element {
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
   addEventListener(event, callback) { this.listeners[event] = callback; }
+  removeAttribute(name) { delete this[name]; }
 }
 
 function warContainer(nativeDoc = { forms: [] }) {

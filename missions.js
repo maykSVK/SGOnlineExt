@@ -1,5 +1,6 @@
 (function (root) {
   "use strict";
+  const C = typeof module !== "undefined" && module.exports ? require("./core.js") : root.SGO;
   const LOG_KEY = "sgo-missions-log";
   const PENDING_KEY = "sgo-missions-pending";
   const base = { page: "jednotky", akce: "sgc-team" };
@@ -254,6 +255,7 @@
       <section class="sgo-missions-progress" aria-labelledby="sgo-missions-progress-title">
         <div class="sgo-missions-progress-info">
         <div class="sgo-missions-progress-heading"><h3 id="sgo-missions-progress-title">Priebeh</h3><button type="button" id="sgo-missions-stop" disabled>Zastaviť</button></div>
+        ${C.progressMarkup("sgo-missions-bar")}
         <p id="sgo-missions-progress-count" class="sgo-missions-progress-count"></p>
         <p id="sgo-missions-status" role="status">Pripravené na spustenie.</p>
         <div id="sgo-missions-pending" hidden><p>Výsledok poslednej akcie nie je istý. Over ho v hre pred pokračovaním.</p><button type="button" id="sgo-missions-ack">Overil som stav v hre</button></div>
@@ -270,6 +272,11 @@
     let dockList = [];
     let selectedShips = new Set();
     let selectedMission = "";
+    let progress = { phase: "Príprava", completed: 0, total: null, detail: "", state: "running" };
+    const updateProgress = update => {
+      progress = { ...progress, ...update };
+      C.showProgress(container, "sgo-missions-bar", progress);
+    };
     function lines() {
       const value = JSON.parse(sessionStorage.getItem(LOG_KEY) || "[]");
       if (!Array.isArray(value) || value.some(x => typeof x !== "string")) throw new Error("Denník misií je poškodený.");
@@ -342,7 +349,9 @@
       log("Načítavam členov tímov, ktoré nie sú na misii.");
       const ids = memberIds(await getDocument(gameUrl("stanka")));
       log(`Na kontrolu: ${ids.length} členov.`);
+      updateProgress({ phase: "Príprava členov", completed: 0, total: ids.length });
       for (const [index, id] of ids.entries()) {
+        updateProgress({ completed: index, detail: `Kontrolujem člena ${id}.` });
         $("#sgo-missions-progress-count").textContent = `Príprava členov: ${index + 1} / ${ids.length}`;
         await pause();
         const doc = await getDocument(gameUrl("clen-detail", { clen_id: id }));
@@ -356,6 +365,7 @@
           await pause();
           await action("trenovat_za_xp.php", { clen_id: id, random: "1" }, `Člen ${id}, náhodné XP`);
         }
+        updateProgress({ completed: index + 1 });
       }
       $("#sgo-missions-progress-count").textContent = `Príprava členov: ${ids.length} / ${ids.length}`;
       log("Kontrola členov dokončená.");
@@ -363,6 +373,7 @@
     async function dispatch() {
       log("Načítavam dostupné tímy.");
       const available = new Set(availableTeamIds(await getDocument(gameUrl("stanka"))));
+      updateProgress({ phase: "Kontrola tímov", completed: 0, total: available.size });
       $("#sgo-missions-progress-count").textContent = `Vyslané tímy: 0 / ${available.size}`;
       if (!available.size) { log("Žiadny tím nie je voľný; misie netreba prehľadávať."); return; }
       log("Načítavam dostupné misie.");
@@ -371,6 +382,7 @@
       const details = new Map();
       let sent = 0;
       for (const [teamIndex, teamId] of [...available].entries()) {
+        updateProgress({ completed: teamIndex, detail: `Kontrolujem tím ${teamId} · vyslaných ${sent}.` });
         let dispatched = false;
         for (const [index, mission] of missions.entries()) {
           $("#sgo-missions-progress-count").textContent = `Vyslané tímy: ${sent} / ${available.size} · tím ${teamIndex + 1} / ${available.size} · misia ${index + 1} / ${missions.length}`;
@@ -404,6 +416,7 @@
           }
         }
         if (!dispatched) log(`Tím ${teamId}: nenašla sa vhodná misia.`);
+        updateProgress({ completed: teamIndex + 1, detail: `Vyslaných tímov: ${sent}.` });
       }
       if (stopped) throw new Error("Zastavené používateľom.");
       $("#sgo-missions-progress-count").textContent = `Vyslané tímy: ${sent} / ${available.size}`;
@@ -521,7 +534,9 @@
       if (!currentId || !ships.some(ship => ship.id === currentId)) throw new Error("Nerozpoznaná loď v prehľade misií.");
       const currentCandidates = shipMissionCandidates(doc, currentId, missions);
       const firstMission = missions.find(mission => currentCandidates.get(mission.id)) || missions[0];
+      updateProgress({ phase: "Dostupnosť lodí", completed: 0, total: ships.length });
       for (const [index, ship] of ships.entries()) {
+        updateProgress({ completed: index, detail: ship.name });
         $("#sgo-missions-progress-count").textContent = `Prehľad dostupnosti lodí: ${index + 1} / ${ships.length}`;
         if (ship.id === currentId) {
           candidatesByShip.push({ ship, candidates: currentCandidates, firstDetail: null });
@@ -532,8 +547,10 @@
           const firstDetail = candidates.get(firstMission.id) ? shipDetail(shipDoc, firstMission.id, ship.id) : null;
           candidatesByShip.push({ ship, candidates, firstDetail });
         }
+        updateProgress({ completed: index + 1 });
       }
       const total = candidatesByShip.reduce((sum, item) => sum + [...item.candidates.values()].filter(Boolean).length, 0);
+      updateProgress({ phase: "Overenie cien", completed: 0, total, detail: "" });
       for (const { ship, candidates, firstDetail } of candidatesByShip) {
         for (const mission of options) {
           if (!candidates.get(mission.id)) {
@@ -548,6 +565,7 @@
           }
           mission.ships.push({ ...ship, ...detail });
           completed++;
+          updateProgress({ completed, detail: `${ship.name} · ${mission.name}` });
         }
         log(`${ship.name}: overených ${[...candidates.values()].filter(Boolean).length} dostupných kandidátov.`);
       }
@@ -567,7 +585,9 @@
       }
       let sent = 0;
       const chosen = mission.ships.filter(ship => selectedShips.has(ship.id));
+      updateProgress({ phase: "Kontrola lodí", completed: 0, total: chosen.length });
       for (const [index, ship] of chosen.entries()) {
+        updateProgress({ completed: index, detail: `${ship.name} · vyslaných ${sent}.` });
         $("#sgo-missions-progress-count").textContent = `Lode: ${index + 1} / ${chosen.length} · vyslané ${sent}`;
         if (ship.excludedByGame) { log(`${ship.name}: misia nie je dostupná, preskakujem.`); continue; }
         await pause();
@@ -608,7 +628,9 @@
       if (sessionStorage.getItem(PENDING_KEY)) { log("Najprv over neistý výsledok poslednej akcie v hre.", true); return; }
       if (!canEdit()) { log("Najprv dokonči inú prebiehajúcu operáciu."); return; }
       working = true; stopped = false; draw();
-      try { await task(); } catch (error) { log(`Zastavené: ${error.message}`, error.message !== "Zastavené používateľom."); }
+      updateProgress({ phase: "Príprava", completed: 0, total: null, detail: "Načítavam údaje.", state: "running" });
+      try { await task(); updateProgress({ completed: progress.total ?? progress.completed, state: "done" }); }
+      catch (error) { updateProgress({ state: error.message === "Zastavené používateľom." ? "stopped" : "error", detail: error.message }); log(`Zastavené: ${error.message}`, error.message !== "Zastavené používateľom."); }
       finally { working = false; draw(); }
     }
     $("#sgo-missions-prepare").addEventListener("click", () => run(prepare));

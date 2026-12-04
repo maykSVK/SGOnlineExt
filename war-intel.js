@@ -273,6 +273,7 @@
         <p class="sgo-hint">Vyber hráča, planétu a informáciu. Jedno kliknutie odošle jednu špionáž; sondy môžu padnúť.</p></div>
       <div class="sgo-intel-search"><label for="sgo-intel-target">CIEĽ PRIESKUMU</label><div><input id="sgo-intel-target" type="text" placeholder="Presné meno hráča" autocomplete="off"><button type="button" id="sgo-intel-load">Načítať</button></div>
         <p class="sgo-intel-status" id="sgo-intel-status" role="status">Zadaj meno hráča a načítaj jeho planéty.</p></div>
+      ${C.progressMarkup("sgo-intel-progress")}
       <section class="sgo-war-card sgo-war-card-mission"><strong>Špionáž planéty</strong>
         <label class="sgo-intel-label">Planéta<select id="sgo-intel-planet" aria-label="Planéta"></select></label>
         <label class="sgo-intel-label">Čo zistiť<select id="sgo-intel-field" aria-label="Informácia"></select></label>
@@ -478,6 +479,7 @@
       const seen = new Set(visited), imported = [], foundRecent = [];
       let pages = 0;
       while (next && pages < RECON_BATCH_SIZE) {
+        C.showProgress(container, "sgo-intel-progress", { phase: "Prehľadávanie Rozviedky", completed: pages, total: null, detail: `Prejdených stránok: ${seen.size}.` });
         if (pages) await reconDelay();
         if (!canEdit()) throw new Error("Začala iná operácia; prehľadávanie Rozviedky bolo zastavené.");
         if (seen.has(next)) throw new Error("Stránkovanie Rozviedky sa opakuje.");
@@ -487,6 +489,7 @@
           throw new Error("Hra nevrátila rozpoznanú stránku Rozviedky.");
         }
         seen.add(address); pages++;
+        C.showProgress(container, "sgo-intel-progress", { phase: "Prehľadávanie Rozviedky", completed: pages, total: null, detail: `Prejdených stránok: ${seen.size}.` });
         status(`Prehľadávam Rozviedku · stránka ${seen.size}…`);
         imported.push(...readSpyReports(doc, currentOwner, name));
         if (foundRecent.length < 20) foundRecent.push(...readRecent(doc, name).slice(0, 20 - foundRecent.length));
@@ -503,6 +506,7 @@
       if (!name) { status("Zadaj presné meno hráča.", true); return; }
       if (!canEdit()) { status("Najprv počkaj na dokončenie prebiehajúcej operácie.", true); return; }
       busy = true; render(); status("Načítavam hráča a prehľad…");
+      C.showProgress(container, "sgo-intel-progress", { phase: "Načítanie hráča", completed: 0, total: null, detail: "Overujem hráča a planéty." });
       try {
         const currentOwner = W.readOwner(await getDocument(url({ page: "prehled" })));
         const doc = await getDocument(spyUrl(name));
@@ -513,6 +517,7 @@
           new Set(entry.planets.map(item => item.value)).size === entry.planets.length;
         const scan = await scanRecon(reconUrl(), new Set(), currentOwner, name);
         const unitDoc = await getDocument(url({ page: "jednotky", akce: "jednotky" }));
+        C.showProgress(container, "sgo-intel-progress", { phase: "Načítanie hráča", completed: 0, total: null, detail: "Overujem jednotky a ukladám výsledky." });
         const nextUnits = readUnits(unitDoc);
         if (!nextUnits.length) throw new Error("Nepodarilo sa prečítať vlastné jednotky.");
         let saved;
@@ -546,10 +551,12 @@
         reconPlanetsVerified = verifiedPlanets;
         recent = next.recent; units = next.units;
         populatePlanets(next.planet);
+        C.showProgress(container, "sgo-intel-progress", { phase: "Načítanie dokončené", completed: scan.pages, total: scan.pages, detail: `Prejdených stránok Rozviedky: ${scan.pages}.`, state: "done" });
         status(entry.available
           ? `${target} · ${planets.length} planét · sondy ${entry.fields.find(f => f.name === "pocet_druzic")?.available ?? "?"} · špionáže ${entry.remaining ?? "?"}/${entry.maximum ?? "?"}.${verifiedPlanets ? "" : " Aktuálny zoznam planét nie je overený; zistenia sa nečistili."}`
           : `Prehľad načítaný, ale špionáž teraz nie je dostupná: ${entry.status.kind === "cooldown" ? entry.status.message : entry.reason.slice(0, 250)}${previous && !entry.planets.length ? " Zoznam planét je zo staršieho načítania." : ""} Aktuálny zoznam planét nie je overený; zistenia sa nečistili.`, !entry.available);
       } catch (error) {
+        C.showProgress(container, "sgo-intel-progress", { phase: "Načítanie prerušené", completed: 0, total: null, detail: error.message, state: "error" });
         status(`Načítanie zlyhalo: ${error.message}`, true); log(`Vojnový prieskum: ${error.message}`, "error");
       } finally { busy = false; render(); }
     }
@@ -560,6 +567,10 @@
       if (!canEdit()) { status("Najprv počkaj na dokončenie prebiehajúcej operácie.", true); return; }
       spyResult = null; busy = true; render();
       let sent = false;
+      let completed = 0;
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-intel-progress",
+        { phase: "Špionáž planéty", completed, total: 3, detail, state });
+      progress("Overujem hráča.");
       try {
         await W.withRenameLock(async () => {
           const saved = readState(await storage.get(KEY));
@@ -568,12 +579,14 @@
           if (state.reports.length >= MAX_REPORTS) throw new Error(`Denník zistení je plný (${MAX_REPORTS}); špionáž nebola odoslaná.`);
           const actualOwner = W.readOwner(await getDocument(url({ page: "prehled" })));
           if (actualOwner !== owner) throw new Error("Prihlásený hráč sa zmenil; načítaj cieľ znova.");
+          completed = 1; progress("Overujem formulár špionáže.");
           const address = spyUrl(request.target);
           const payload = spyForm(await getDocument(address), address, request.target, request.planet, request.field);
           if (!canEdit()) throw new Error("Začala iná operácia; špionáž nebola odoslaná.");
           const next = { ...state, pending: request };
           await storage.set(KEY, next);
           state = next;
+          completed = 2; progress(`Odosielam sondy na ${request.planet}.`);
           status(`Odosielam ${fieldFor(request.field)[2]} sond na ${request.planet}…`);
           log(`Vojnový prieskum: odosielam ${fieldFor(request.field)[2]} sond na ${request.target}/${request.planet} · ${fieldFor(request.field)[1]}.`);
           sent = true;
@@ -590,11 +603,13 @@
           await storage.set(KEY, done);
           state = done;
           spyResult = report;
+          completed = 3; progress(`Výsledok overený · straty ${report.losses} sond.`, "done");
           const text = report.outcome === "success" ? `${report.label}: ${report.value}` : "Špionáž neuspela";
           status(`${text} · straty ${report.losses} sond.${report.outcome === "success" ? " Údaj platí v čase útoku." : ""}`);
           log(`Vojnový prieskum ${request.target}/${request.planet}: ${text}; straty ${report.losses} sond.`);
         });
       } catch (error) {
+        progress(`${error.message}${sent && state.pending ? " Výsledok je neistý; skontroluj Rozviedku." : ""}`, "error");
         status(`${error.message}${sent && state.pending ? " Výsledok je neistý; skontroluj Rozviedku." : ""}`, true);
         log(`Vojnový prieskum: ${error.message}`, "error");
       } finally { busy = false; render(); }
@@ -624,6 +639,7 @@
       if (busy || !ready || !reconNext || !target) return;
       if (!canEdit()) { status("Najprv počkaj na dokončenie prebiehajúcej operácie.", true); return; }
       busy = true; render(); status("Prehľadávam ďalšie stránky Rozviedky…");
+      C.showProgress(container, "sgo-intel-progress", { phase: "Prehľadávanie Rozviedky", completed: 0, total: null, detail: "Overujem hráča." });
       try {
         if (W.readOwner(await getDocument(url({ page: "prehled" }))) !== owner) throw new Error("Prihlásený hráč sa zmenil; načítaj cieľ znova.");
         const scan = await scanRecon(reconNext, reconVisited, owner, target);
@@ -635,9 +651,11 @@
           state = { ...saved, reports: merged.reports };
         });
         reconNext = scan.next; reconVisited = scan.seen; reconPages += scan.pages;
+        C.showProgress(container, "sgo-intel-progress", { phase: "Dávka Rozviedky dokončená", completed: scan.pages, total: scan.pages, detail: `Prejdených stránok spolu: ${reconPages}.`, state: "done" });
         status(`Prehľadaných ${reconPages} stránok Rozviedky.${reconNext ? " Ďalšie stránky môžeš načítať tlačidlom." : " Dostupný archív je prejdený."}`);
         log(`Vojnový prieskum: prehľadaných ${reconPages} stránok Rozviedky pre ${target}.`);
       } catch (error) {
+        C.showProgress(container, "sgo-intel-progress", { phase: "Prehľadávanie prerušené", completed: 0, total: null, detail: error.message, state: "error" });
         status(`Rozviedku sa nepodarilo dočítať: ${error.message}`, true);
         log(`Vojnový prieskum: ${error.message}`, "error");
       } finally { busy = false; render(); }

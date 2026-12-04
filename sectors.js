@@ -128,6 +128,7 @@
       <div class="sgo-sector-actions"><button type="button" id="sgo-sectors-load">Obnoviť</button><button type="button" id="sgo-sectors-prefill" disabled>Predplniť fórum</button></div>
       <div id="sgo-sector-summary" class="sgo-sector-summary" hidden></div>
       <p id="sgo-sectors-status" class="sgo-hint" role="status">Načítaj aktuálny prehľad.</p>
+      ${C.progressMarkup("sgo-sectors-progress")}
       <div class="sgo-sector-scroll"><div id="sgo-sectors-list"></div>
       <section id="sgo-sectors-nearby" class="sgo-sector-nearby" hidden>
         <h4>Najbližšie k vedeniu</h4>
@@ -150,8 +151,13 @@
       $("#sgo-sectors-nearby").hidden = true;
       $("#sgo-sectors-nearby-list").replaceChildren();
       message("Načítavam tvoju rasu a počty planét v sektoroch...");
+      const progress = (completed, detail, state = "running") => C.showProgress(container, "sgo-sectors-progress",
+        { phase: "Načítanie sektorov", completed, total: 2, detail, state });
+      let completed = 0;
+      progress(completed, "Načítavam mapu.");
       try {
         const map = await getDocument(new URL("game.php?page=vesmir&jak=map", location.href).href);
+        completed = 1; progress(completed, "Načítavam sektory.");
         const doc = await getDocument(new URL("game.php?page=vesmir&jak=sektory", location.href).href);
         const race = readRace(map);
         const sectors = readSectors(doc);
@@ -190,8 +196,9 @@
         $("#sgo-sectors-prefill").disabled = false;
         log(`Sektory ${race}: ${rows.map(r => `${r.name} ${r.own}:${r.rivalCount} (+${r.difference})`).join(", ") || "žiadne vedenie"}. Stav ${time}.`);
         if (nearby.length) log(`Najbližšie k vedeniu: ${nearby.map(r => `${r.name} ${r.own}:${r.rivalCount} (${r.difference})`).join(", ")}.`);
+        completed = 2; progress(completed, `Načítaných sektorov: ${sectors.length}.`, "done");
         return true;
-      } catch (error) { message(error.message, true); log(`Sektory: ${error.message}`, "error"); return false; }
+      } catch (error) { progress(completed, error.message, "error"); message(error.message, true); log(`Sektory: ${error.message}`, "error"); return false; }
       finally { $("#sgo-sectors-load").disabled = false; }
     }
     function refresh() {

@@ -266,6 +266,7 @@
 #sgo-addon .sgo-war-repair-progress progress[hidden] { display: none; }
 #sgo-addon #sgo-war-repair-count { margin-top: 5px; font-weight: 600; }
 #sgo-addon #sgo-war-repair-detail { margin-top: 4px; overflow-wrap: anywhere; }
+#sgo-addon .sgo-progress-detail { margin-top: 4px; overflow-wrap: anywhere; }
 #sgo-addon .sgo-war-repair-spinner { width: 12px; height: 12px; flex: 0 0 12px; border: 2px solid #65dec355; border-top-color: #65dec3; border-radius: 50%; animation: sgo-repair-spin .8s linear infinite; }
 #sgo-addon .sgo-war-repair-progress:not([data-state="running"]) .sgo-war-repair-spinner { display: none; }
 #sgo-addon .sgo-war-repair-progress[data-state="error"] { border-color: #b3655d; color: #ffa695; }

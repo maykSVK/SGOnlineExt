@@ -247,6 +247,7 @@ test("detached DOM text preserves adjacent inline boundaries and skips scripts",
 test("one explicit refresh checks all pages; history errors never replace casino status or skip NN", async t => {
   class Element {
     constructor() { this.children = []; this.listeners = {}; this.dataset = {}; this.value = ""; }
+    removeAttribute(name) { delete this[name]; }
     append(...children) { this.children.push(...children); }
     replaceChildren(...children) { this.children = children; }
     addEventListener(name, callback) { this.listeners[name] = callback; }
@@ -317,6 +318,9 @@ test("one explicit refresh checks all pages; history errors never replace casino
   assert.match(rankingContainer.children[1].textContent, /Neznáme/);
   await container.querySelector("#sgo-guardian-refresh").listeners.click();
   assert.equal(requests.length, 7);
+  assert.equal(container.querySelector("#sgo-guardian-progress").dataset.state, "done");
+  assert.equal(container.querySelector("#sgo-guardian-progress-bar").value, 8);
+  assert.equal(container.querySelector("#sgo-guardian-progress-bar").max, 8);
   assert.match(requests[2], /page=posta&s=4$/, "NN checks still read race mail");
   assert.match(requests[3], /page=vesmir&jak=hraci$/, "ranking uses overall player order");
   assert.match(requests[4], /page=vesmir&jak=98$/, "Vala checks Uprchlíci list");
@@ -360,6 +364,8 @@ test("one explicit refresh checks all pages; history errors never replace casino
   assert.equal(synced, 2, "cached history still synchronizes after draw parsing fails");
   assert.equal(saved["sgo-lottery-history"].length, 2, "stored history is preserved");
   assert.match(container.querySelector("#sgo-guardian-status").textContent, /Časť kontroly zlyhala/);
+  assert.equal(container.querySelector("#sgo-guardian-progress").dataset.state, "error");
+  assert.equal(container.querySelector("#sgo-guardian-progress-bar").value, 8);
   calendarTime = Date.parse("2026-12-01T10:00:00Z");
   await container.querySelector("#sgo-guardian-refresh").listeners.click();
   assert.match(requests.at(-1), /akce=advent/);
@@ -371,6 +377,8 @@ test("one explicit refresh checks all pages; history errors never replace casino
   fail = true;
   await container.querySelector("#sgo-guardian-refresh").listeners.click();
   assert.equal(requests.length, 23, "network failure stops the sequence");
+  assert.equal(container.querySelector("#sgo-guardian-progress-bar").value, 0);
+  assert.equal(container.querySelector("#sgo-guardian-progress").dataset.state, "error");
   assert.equal(saved["sgo-guardian"].bonus.status, "unknown");
   assert.match(saved["sgo-guardian"].bonus.error, /Offline/);
 });
@@ -453,6 +461,7 @@ test("Staviť button appears when casino needs action, navigates to casino and p
 test("NN watch ignores initial and fake offers, confirms after 3 consecutive refreshes and shows dismissible alert", async t => {
   class Element {
     constructor() { this.children = []; this.listeners = {}; this.dataset = {}; this.value = ""; this.hidden = false; this.disabled = false; this.removed = false; }
+    removeAttribute(name) { delete this[name]; }
     append(...children) { this.children.push(...children); }
     replaceChildren(...children) { this.children = children; }
     addEventListener(name, callback) { this.listeners[name] = callback; }
@@ -526,6 +535,8 @@ test("NN watch ignores initial and fake offers, confirms after 3 consecutive ref
   assert.equal(container.querySelector("#sgo-nn-actions").hidden, false, "Start/Stop visible even outside NN window or when unknown");
   assert.equal(container.querySelector("#sgo-nn-start").disabled, false, "Start enabled outside NN window");
   await container.querySelector("#sgo-nn-start").listeners.click();
+  assert.equal(container.querySelector("#sgo-nn-progress").dataset.state, "running");
+  assert.equal(container.querySelector("#sgo-nn-progress-bar").value, undefined);
   assert.deepEqual(JSON.parse(session.get("sgo-nn-watch")).baseline, offers);
   assert.equal(delays.at(-1), "human");
   await new Promise(r => setTimeout(r, 10));
@@ -535,12 +546,15 @@ test("NN watch ignores initial and fake offers, confirms after 3 consecutive ref
   offers = [{ planet: "AAAA-1111-11", type: "Satelit" }, { planet: "FAKE-2222-22", type: "Asteroid" }];
   await guardian.resumeNNWatch();
   assert.equal(JSON.parse(session.get("sgo-nn-watch")).confirmations, 1);
+  assert.equal(container.querySelector("#sgo-nn-progress-bar").value, 1);
+  assert.equal(container.querySelector("#sgo-nn-progress-bar").max, 3);
   assert.equal(delays.at(-1), "confirm");
   await new Promise(r => setTimeout(r, 10));
 
   offers = [{ planet: "AAAA-1111-11", type: "Satelit" }];
   await guardian.resumeNNWatch();
   assert.equal(JSON.parse(session.get("sgo-nn-watch")).confirmations, 0, "Fake offer resets confirmations to 0");
+  assert.equal(container.querySelector("#sgo-nn-progress-bar").value, undefined);
   assert.equal(delays.at(-1), "human");
   await new Promise(r => setTimeout(r, 10));
 
@@ -565,6 +579,8 @@ test("NN watch ignores initial and fake offers, confirms after 3 consecutive ref
 
   await guardian.resumeNNWatch();
   assert.equal(session.has("sgo-nn-watch"), false, "Watch stops after 3rd confirmation");
+  assert.equal(container.querySelector("#sgo-nn-progress").dataset.state, "done");
+  assert.equal(container.querySelector("#sgo-nn-progress-bar").value, 3);
   assert.equal(store["sgo-nn-history"].entries.length, 1);
   assert.equal(store["sgo-nn-history"].entries[0].source, "watch");
   assert.equal(store["sgo-nn-history"].entries[0].at, detectedAt, "Detection uses the first matching observation");

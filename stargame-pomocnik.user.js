@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         StarGame pomocnik
 // @namespace    https://github.com/maykSVK/SGOnlineExt
-// @version      0.7.18
+// @version      0.8.0
 // @description  StarGame helper for army, planet readiness and other game features.
 // @homepageURL  https://github.com/maykSVK/SGOnlineExt
 // @match        https://stargame-online.cz/www/game.php*
@@ -21,7 +21,7 @@
 (function () {
 "use strict";
 if (document.getElementById("sgo-addon")) return;
-GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-text: #e6edf7;\n  --sgo-muted: #8d9fb9;\n  --sgo-line: #28374e;\n  --sgo-accent: #65dec3;\n  position: fixed;\n  right: 16px;\n  top: 16px;\n  width: min(440px, calc(100vw - 32px));\n  max-height: calc(100dvh - 32px);\n  z-index: 2147483647;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  background: #101a2b;\n  color: var(--sgo-text);\n  border: 1px solid #35445c;\n  border-radius: 16px;\n  box-shadow: 0 16px 64px #0009, 0 1px 0 #ffffff0a inset;\n  font: 13px/1.5 \"Segoe UI\", system-ui, sans-serif;\n  color-scheme: dark;\n}\n#sgo-addon *, #sgo-addon *::before, #sgo-addon *::after { box-sizing: border-box; }\n#sgo-addon [hidden] { display: none !important; }\n#sgo-addon #sgo-launcher { display: none; }\n#sgo-addon header {\n  display: flex; justify-content: space-between; align-items: center;\n  padding: 0; border-bottom: 1px solid var(--sgo-line); flex-shrink: 0;\n  background: linear-gradient(120deg, #1a2c42, #131e31);\n}\n#sgo-addon .sgo-brand { display: flex; align-items: center; gap: 8px; line-height: 1.25; }\n#sgo-addon .sgo-brand-icon {\n  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;\n  color: var(--sgo-accent); background: #65dec311; border: 1px solid #65dec344;\n  font-size: 22px; font-weight: 700;\n}\n#sgo-addon .sgo-eyebrow { display: block; color: var(--sgo-muted); font-size: 9px; font-weight: 700; letter-spacing: 1.6px; }\n#sgo-addon .sgo-brand-title { display: block; color: var(--sgo-text); font-size: 14px; font-weight: 650; letter-spacing: -.3px; }\n#sgo-addon .sgo-body { display: flex; flex-direction: column; min-height: 0; overflow: auto; }\n#sgo-addon button, #sgo-addon input, #sgo-addon select {\n  font: inherit; color: var(--sgo-text); background: #1c2a40;\n  border: 1px solid #364860; border-radius: 8px; padding: 8px 10px; margin: 0;\n}\n#sgo-addon button { cursor: pointer; transition: background .15s, border-color .15s; font-weight: 600; }\n#sgo-addon button:hover:not(:disabled) { background: #293d57; border-color: #6984a6; }\n#sgo-addon :is(button,input,select):focus-visible { outline: 2px solid var(--sgo-accent); outline-offset: 3px; }\n#sgo-addon :is(button,input,select):disabled { opacity: .4; cursor: not-allowed; }\n#sgo-addon #sgo-collapse { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 46px; padding: 9px 12px; border: 0; border-radius: 0; background: transparent; color: var(--sgo-muted); text-align: left; }\n#sgo-addon #sgo-collapse-icon { font-size: 18px; }\n#sgo-addon #sgo-collapse:focus-visible { outline-offset: -3px; }\n#sgo-addon .sgo-target { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 18px 20px 12px; }\n#sgo-addon .sgo-target strong { display: block; font-size: 19px; font-weight: 650; letter-spacing: -.4px; margin-top: 5px; }\n#sgo-addon .sgo-target select { display: block; margin-top: 5px; font-size: 13px; font-weight: 600; max-width: 250px; }\n#sgo-addon .sgo-target-tag { color: var(--sgo-accent); letter-spacing: .3px; margin-left: 7px; font-weight: 500; text-transform: none; }\n#sgo-addon #sgo-load { background: transparent; font-size: 12px; color: #b6c8df; padding: 7px 12px; }\n#sgo-addon .sgo-status-box { margin: 0 20px 12px; border: 1px solid var(--sgo-line); background: #152136; border-radius: 10px; padding: 10px 12px; }\n#sgo-addon #sgo-state { color: var(--sgo-accent); font-size: 9px; font-weight: 750; letter-spacing: 1.2px; }\n#sgo-addon #sgo-state::before { content: \"\"; display: inline-block; width: 6px; height: 6px; background: currentColor; border-radius: 50%; margin: 0 6px 1px 0; }\n#sgo-addon .sgo-status { color: #b6c8df; font-size: 12px; margin-top: 3px; overflow-wrap: anywhere; }\n#sgo-addon[data-state=error] #sgo-state { color: #ffa695; }\n#sgo-addon[data-state=error] .sgo-status-box { border-color: #a5534a66; background: #30202a; }\n#sgo-addon[data-state=waiting] #sgo-state, #sgo-addon[data-state=loading] #sgo-state { color: #eac57c; }\n#sgo-addon .sgo-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 0 20px 18px; }\n#sgo-addon #sgo-start { background: var(--sgo-accent); border-color: var(--sgo-accent); color: #102a29; padding: 10px 14px; }\n#sgo-addon #sgo-start span { float: right; font-size: 16px; }\n#sgo-addon #sgo-start:hover:not(:disabled) { background: #8aeed8; }\n#sgo-addon #sgo-stop { background: #ff9a8910; border-color: #ff9a8933; color: #ffb1a3; padding-inline: 16px; }\n#sgo-addon .sgo-tabs { display: flex; gap: 20px; padding: 0 20px; border-bottom: 1px solid var(--sgo-line); flex-shrink: 0; }\n#sgo-addon .sgo-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--sgo-muted); padding: 0 2px 11px; }\n#sgo-addon .sgo-tabs button[aria-selected=true] { border-bottom-color: var(--sgo-accent); color: var(--sgo-text); }\n#sgo-addon .sgo-tabs button:hover { background: none; }\n#sgo-addon .sgo-tabs span { display: inline-block; min-width: 20px; padding: 0 5px; margin-left: 4px; background: #26364d; border-radius: 5px; font-size: 10px; font-variant-numeric: tabular-nums; }\n#sgo-addon .sgo-view { height: min(420px, 44dvh); min-height: 140px; overflow: auto; padding: 0 20px 12px; scrollbar-width: thin; scrollbar-color: #3a4d67 transparent; }\n#sgo-addon .sgo-hint { color: var(--sgo-muted); font-size: 11px; line-height: 1.7; margin: 13px 0; }\n#sgo-addon .sgo-hint strong { color: #b6c8df; font-weight: 500; }\n#sgo-addon .sgo-attack { min-width: 0; margin: 0 0 9px; padding: 12px; border: 1px solid var(--sgo-line); background: #152136; border-radius: 10px; }\n#sgo-addon .sgo-attack[data-selected=true] { border-color: #65dec365; background: #172e3b; box-shadow: 2px 0 0 var(--sgo-accent) inset; }\n#sgo-addon .sgo-attack legend { float: left; width: 100%; padding: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }\n#sgo-addon .sgo-attack legend + * { clear: both; }\n#sgo-addon .sgo-attack-title { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; cursor: pointer; }\n#sgo-addon input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--sgo-accent); flex-shrink: 0; cursor: pointer; }\n#sgo-addon .sgo-limit { color: #a6b9d1; font-size: 11px; font-variant-numeric: tabular-nums; background: #0c1728; padding: 2px 7px; border-radius: 5px; white-space: nowrap; }\n#sgo-addon .sgo-attack-preview { color: var(--sgo-muted); font-size: 11px; padding-left: 24px; }\n#sgo-addon .sgo-attack[data-unavailable] { background: #111d2e; border-style: dashed; }\n#sgo-addon .sgo-attack[data-unavailable] .sgo-attack-title { color: var(--sgo-muted); }\n#sgo-addon .sgo-note { color: var(--sgo-muted); font-size: 11px; overflow-wrap: anywhere; line-height: 1.6; }\n#sgo-addon .sgo-attack-body { border-top: 1px solid #65dec322; margin-top: 11px; padding-top: 2px; }\n#sgo-addon .sgo-quantity { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; margin-top: 10px; }\n#sgo-addon .sgo-unit-name { grid-column: 1 / -1; color: #b6c8df; font-size: 11px; }\n#sgo-addon input[type=number] { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; background: #0e1c2c; }\n#sgo-addon .sgo-quantity button { font-size: 11px; font-weight: 500; white-space: nowrap; color: #b7cde3; }\n#sgo-addon .sgo-quantity button[aria-pressed=true] { color: var(--sgo-accent); border-color: #65dec366; background: #65dec30a; }\n#sgo-addon .sgo-planet { display: block; color: #b6c8df; font-size: 11px; margin-top: 11px; }\n#sgo-addon select { display: block; width: 100%; min-width: 0; margin-top: 5px; font-size: 12px; background: #0e1c2c; }\n#sgo-addon #sgo-activity-view { padding: 0; overflow: hidden; display: flex; flex-direction: column; }\n#sgo-addon .sgo-log-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 11px 20px; color: var(--sgo-muted); font-size: 10px; border-bottom: 1px solid #28374e66; }\n#sgo-addon #sgo-export { padding: 4px 8px; font-size: 10px; background: transparent; }\n#sgo-addon .sgo-log { overflow: auto; flex: 1; min-height: 0; padding: 0 20px 8px; scrollbar-width: thin; scrollbar-color: #3a4d67 transparent; }\n#sgo-addon .sgo-log p { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; margin: 0; padding: 11px 0; border-bottom: 1px solid #28374e80; color: #a7bad1; font: 11px/1.65 \"Segoe UI\", sans-serif; }\n#sgo-addon .sgo-log time { color: #8196b0; font: 10px/1.6 ui-monospace, monospace; }\n#sgo-addon .sgo-log-badge { justify-self: start; font-size: 8px; letter-spacing: .7px; font-weight: 700; padding: 1px 5px; background: #83b9ff12; color: #93b9e8; border-radius: 4px; }\n#sgo-addon .sgo-log-message { grid-column: 1 / -1; overflow-wrap: anywhere; white-space: pre-wrap; }\n#sgo-addon p[data-level=error] .sgo-log-badge { color: #ffb1a3; background: #ff9a8918; }\n#sgo-addon p[data-level=warn] .sgo-log-badge { color: #eac57c; background: #eac57c18; }\n#sgo-addon p[data-level=success] .sgo-log-badge { color: var(--sgo-accent); background: #65dec318; }\n#sgo-addon p[data-level=error] .sgo-log-message { color: #ffb1a3; }\n#sgo-addon .sgo-footer { display: flex; align-items: center; gap: 7px; padding: 11px 20px; border-top: 1px solid var(--sgo-line); background: #0e1828; min-width: 0; flex-shrink: 0; }\n#sgo-addon .sgo-footer-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--sgo-accent); flex-shrink: 0; }\n#sgo-addon #sgo-latest { color: var(--sgo-muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n#sgo-addon .sgo-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 12px; border-bottom: 1px solid var(--sgo-line); }\n#sgo-addon .sgo-navigation button { border: 0; background: none; padding: 0; color: var(--sgo-accent); font-size: 11px; }\n#sgo-addon #sgo-feature-name { color: var(--sgo-muted); font-size: 11px; }\n#sgo-addon #sgo-home { padding: 6px 12px; }\n#sgo-addon .sgo-feature-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }\n#sgo-addon .sgo-feature-card { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; min-height: 48px; text-align: left; padding: 7px; margin: 0; }\n#sgo-addon .sgo-feature-card > span:nth-child(2) { flex: 1; min-width: 0; }\n#sgo-addon .sgo-feature-card strong { display: block; font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }\n#sgo-addon[data-feature=missions]:not([data-mobile=true]):has(.sgo-body:not([hidden])) { width: min(380px, calc(100vw - 32px)); height: min(850px, calc(100dvh - 32px)); }\n#sgo-addon[data-feature=missions] .sgo-body { flex: 1; overflow: hidden; }\n#sgo-addon[data-feature=missions] .sgo-navigation { flex-shrink: 0; }\n#sgo-addon #sgo-missions-feature { flex: 1; min-height: 0; }\n#sgo-addon .sgo-missions { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; padding: 10px; }\n#sgo-addon .sgo-missions-workspace { display: grid; grid-template-rows: minmax(0, 55fr) minmax(140px, 45fr); gap: 8px; flex: 1; min-height: 0; }\n#sgo-addon .sgo-missions-controls { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-height: 0; overflow: auto; }\n#sgo-addon .sgo-missions-intro { display: flex; align-items: center; justify-content: space-between; gap: 12px; }\n#sgo-addon .sgo-missions-intro h2 { margin: 3px 0 0; color: var(--sgo-text); font-size: 19px; line-height: 1.2; }\n#sgo-addon .sgo-missions-badge { padding: 4px 8px; border: 1px solid #65dec333; border-radius: 6px; color: #a4ead8; background: #65dec30d; font-size: 10px; white-space: nowrap; }\n#sgo-addon .sgo-missions-card, #sgo-addon .sgo-missions-progress { min-width: 0; padding: 10px; border: 1px solid #33475e; border-radius: 10px; background: #152136; }\n#sgo-addon .sgo-missions-card { position: relative; }\n#sgo-addon .sgo-missions-card:has(.sgo-missions-info:is(:hover,:focus-within)) { z-index: 1; }\n#sgo-addon .sgo-missions :is(h3,h4) { margin: 0; color: var(--sgo-text); font-size: 13px; line-height: 1.4; }\n#sgo-addon .sgo-missions-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding-bottom: 6px; border-bottom: 1px solid #33475e; }\n#sgo-addon .sgo-missions-section-heading h3 { min-width: 0; color: var(--sgo-accent); font-size: 13px; overflow-wrap: anywhere; }\n#sgo-addon .sgo-missions-info { flex-shrink: 0; }\n#sgo-addon .sgo-missions-info-button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; color: var(--sgo-accent); font-size: 12px; }\n#sgo-addon[data-mobile=true] .sgo-missions-info-button { width: 44px; height: 44px; }\n#sgo-addon .sgo-missions-help { position: absolute; z-index: 2; top: 38px; right: 0; width: 250px; max-width: calc(100vw - 60px); max-height: 250px; overflow: auto; padding: 9px; border: 1px solid #536a83; border-radius: 7px; background: #0e1c2c; color: #d3e2ef; font-size: 11px; line-height: 1.5; visibility: hidden; }\n#sgo-addon .sgo-missions-ships .sgo-missions-help { left: 0; right: auto; }\n#sgo-addon[data-mobile=true] .sgo-missions-help { top: 60px; }\n#sgo-addon .sgo-missions-teams .sgo-missions-help { top: auto; bottom: calc(100% - 10px); }\n#sgo-addon .sgo-missions-info:is(:hover,:focus-within) .sgo-missions-help { visibility: visible; }\n#sgo-addon .sgo-missions-help p { margin: 0 0 7px; }\n#sgo-addon .sgo-missions-help p:last-child { margin-bottom: 0; }\n#sgo-addon .sgo-missions-button { width: 100%; margin-top: 7px; padding: 6px 10px; border-color: #65dec355; background: #1d3c45; color: #b0f4e3; font-size: 12px; }\n#sgo-addon .sgo-missions-button:hover:not(:disabled) { background: #28525a; border-color: #65dec3; }\n#sgo-addon .sgo-missions-warning { margin: 8px 0 0; color: #eac57c; font-size: 10px; line-height: 1.4; }\n#sgo-addon .sgo-ships-selection { min-width: 0; margin: 7px 0 0; padding: 6px; border: 1px solid #33475e; border-radius: 7px; color: #c8d8e9; font-size: 11px; }\n#sgo-addon .sgo-ships-selection legend { padding: 0 5px; font-weight: 600; }\n#sgo-addon .sgo-ship-item, #sgo-addon .sgo-ship-mission { display: flex; align-items: flex-start; gap: 8px; padding: 6px; line-height: 1.45; }\n#sgo-addon :is(.sgo-ship-item,.sgo-ship-mission) > span { min-width: 0; overflow-wrap: anywhere; }\n#sgo-addon .sgo-ship-item input, #sgo-addon .sgo-ship-mission input { flex: 0 0 auto; margin: 2px 0 0; }\n#sgo-addon .sgo-ship-mission + .sgo-ship-mission { border-top: 1px solid #33475e; }\n#sgo-addon .sgo-ship-mission strong { color: #b0f4e3; overflow-wrap: anywhere; }\n#sgo-addon .sgo-ship-mission-details { display: block; margin-top: 3px; color: #b7c8d9; white-space: pre-wrap; overflow-wrap: anywhere; }\n#sgo-addon .sgo-ship-rewards { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 4px; color: #b7c8d9; }\n#sgo-addon .sgo-ship-rewards img { display: inline-block; width: 18px; height: 18px; object-fit: contain; }\n#sgo-addon .sgo-ship-cost { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 4px; color: #b7c8d9; }\n#sgo-addon .sgo-ship-cost > span { white-space: pre-wrap; }\n#sgo-addon .sgo-ship-cost img { display: inline-block; width: 18px; height: 18px; object-fit: contain; }\n#sgo-addon .sgo-missions-progress-heading, #sgo-addon .sgo-missions-log-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#sgo-addon #sgo-missions-stop { padding: 5px 9px; border-color: #ff9a8944; background: #ff9a8910; color: #ffb1a3; font-size: 11px; }\n#sgo-addon #sgo-missions-status { margin: 7px 0 0; color: #b7c8d9; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }\n#sgo-addon .sgo-missions-progress-count:not(:empty) { margin: 9px 0 0; color: var(--sgo-accent); font-size: 11px; font-weight: 600; }\n#sgo-addon #sgo-missions-pending { margin-top: 10px; padding: 10px; border: 1px solid #746744; border-radius: 7px; color: #eac57c; font-size: 11px; }\n#sgo-addon #sgo-missions-pending p { margin: 0 0 8px; }\n#sgo-addon #sgo-missions-pending button { font-size: 11px; }\n#sgo-addon .sgo-missions-log-heading { margin-top: 12px; padding-top: 10px; border-top: 1px solid #33475e; color: #c8d8e9; font-size: 11px; }\n#sgo-addon .sgo-missions-log-heading span { color: var(--sgo-muted); font-size: 10px; }\n#sgo-addon .sgo-missions-progress { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }\n#sgo-addon .sgo-missions-progress-info { flex: 0 1 auto; min-height: 0; max-height: 50%; overflow: auto; }\n#sgo-addon .sgo-missions-log { flex: 1; min-height: 40px; margin-top: 7px; padding: 9px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #28374e; border-radius: 7px; background: #0e1c2c; color: #b7c8d9; font-size: 11px; line-height: 1.5; }\n#sgo-addon .sgo-missions-log-error { color: #ffb1a3; font-weight: 600; }\n#sgo-addon .sgo-missions-log:empty::before { content: \"Zatiaľ bez udalostí.\"; color: var(--sgo-muted); }\n#sgo-addon .sgo-feature-icon { color: var(--sgo-accent); font-size: 11px; font-weight: 400; }\n#sgo-addon #sgo-population-feature { padding: 16px 20px; }\n#sgo-addon .sgo-feature-heading h3 { margin: 5px 0 0; font-size: 19px; color: var(--sgo-text); text-align: left; }\n#sgo-addon .sgo-pop-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }\n#sgo-addon #sgo-pop-fill-mode { width: auto; margin-top: 0; }\n#sgo-addon .sgo-pop-tools a { color: var(--sgo-accent); font-size: 11px; }\n#sgo-addon .sgo-pop-scroll { max-height: 48dvh; overflow: auto; scrollbar-width: thin; }\n#sgo-addon .sgo-pop-label { color: var(--sgo-muted); font-size: 11px; }\n#sgo-addon .sgo-pop-metrics { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; margin: 14px 0; padding: 14px 10px; background: #152136; border-radius: 10px; font-size: 11px; }\n#sgo-addon .sgo-pop-metrics dt { color: var(--sgo-muted); }\n#sgo-addon .sgo-pop-metrics dd { margin: 0; color: var(--sgo-text); text-align: right; font-variant-numeric: tabular-nums; }\n#sgo-addon .sgo-pop-fill { width: 100%; color: var(--sgo-accent); }\n#sgo-addon #sgo-pop-list { margin-top: 18px; }\n#sgo-addon .sgo-pop-row { width: 100%; display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 11px; text-align: left; }\n#sgo-addon .sgo-pop-row strong { color: var(--sgo-accent); white-space: nowrap; }\n#sgo-addon .sgo-error { color: #ffb1a3; }\n#sgo-addon #sgo-sectors-feature { padding: 16px 20px; }\n#sgo-addon #sgo-guardian-feature { padding: 0 0 6px; margin-bottom: 8px; border-bottom: 1px solid var(--sgo-line); }\n#sgo-addon .sgo-watch-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }\n#sgo-addon .sgo-war { padding: 14px 18px 18px; }\n#sgo-addon .sgo-war-tabs { display: flex; gap: 6px; margin: 14px 18px 0; padding: 5px; border: 1px solid #2c4056; border-radius: 12px; background: #0c1726; }\n#sgo-addon .sgo-war-tabs button { flex: 1; padding: 9px 8px; font-size: 11px; color: var(--sgo-muted); border-color: transparent; background: transparent; }\n#sgo-addon .sgo-war-tabs button[aria-selected=true] { color: #b0f4e3; border-color: #65dec355; background: #1d3c45; box-shadow: 0 2px 8px #0004; }\n#sgo-addon .sgo-war-intel { padding: 14px 18px 18px; }\n#sgo-addon .sgo-war-intel .sgo-feature-heading .sgo-hint { margin: 6px 0 12px; }\n#sgo-addon .sgo-war .sgo-watch-heading { align-items: center; margin-bottom: 10px; }\n#sgo-addon .sgo-war .sgo-watch-heading strong { display: block; margin-top: 4px; color: #f0f7ff; font-size: 18px; letter-spacing: -.3px; }\n#sgo-addon .sgo-intel-search { padding: 14px; margin: 0 0 12px; border: 1px solid #4a827f; border-radius: 12px; background: linear-gradient(135deg, #193641, #17263a); }\n#sgo-addon .sgo-intel-search label, #sgo-addon .sgo-intel-label { display: block; color: #b6c8df; font-size: 11px; }\n#sgo-addon .sgo-intel-search > label { color: #8ee6d3; font-size: 10px; font-weight: 700; letter-spacing: 1px; }\n#sgo-addon .sgo-intel-search > div { display: flex; gap: 7px; margin-top: 4px; }\n#sgo-addon .sgo-intel-search input { flex: 1; min-width: 0; background: #0e1c2c; }\n#sgo-addon .sgo-intel-search button, #sgo-addon .sgo-war-intel button { font-size: 11px; }\n#sgo-addon .sgo-intel-label { margin-top: 9px; }\n#sgo-addon .sgo-intel-status { margin: 10px 0 0; color: #c1d7e4; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }\n#sgo-addon .sgo-intel-status.sgo-error { color: #ffb1a3; }\n#sgo-addon .sgo-war-intel button.sgo-intel-send { width: 100%; margin-top: 8px; padding: 10px; background: #65dec3; color: #102a29; border-color: #65dec3; }\n#sgo-addon .sgo-war-intel button.sgo-intel-send:hover:not(:disabled) { background: #8aeed8; }\n#sgo-addon .sgo-intel-result { margin-top: 10px; padding: 12px 13px; border: 1px solid #68cda7; border-left-width: 4px; border-radius: 9px; background: #173c36; color: #c1ffdf; font-size: 13px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }\n#sgo-addon .sgo-intel-result[data-outcome=failure] { border-color: #ff8478; background: #49232c; color: #ffe0db; }\n#sgo-addon .sgo-war-intel .sgo-war-card p { overflow-wrap: anywhere; }\n#sgo-addon .sgo-intel-finding, #sgo-addon .sgo-intel-report { display: grid; gap: 3px; margin-top: 7px; padding: 9px 10px; border: 1px solid #334b60; border-radius: 8px; background: #0e1d2c; font-size: 11px; overflow-wrap: anywhere; }\n#sgo-addon .sgo-intel-finding strong { color: #a4ead8; }\n#sgo-addon .sgo-intel-finding-content { display: grid; gap: 3px; min-width: 0; align-content: center; }\n#sgo-addon .sgo-intel-planet-overview { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 14px; align-items: center; margin: 4px 0 12px; padding: 12px; border: 1px solid #477287; border-radius: 10px; background: linear-gradient(120deg, #102637, #12202f); overflow-wrap: anywhere; }\n#sgo-addon .sgo-intel-planet-image { display: block; width: 80px; height: 80px; flex: none; background: url(\"https://stargame-online.cz/img/_new_sprite/planety_spr.png\") no-repeat; background-size: 80px 3200px; }\n#sgo-addon .sgo-intel-planet-placeholder { display: grid; place-items: center; width: 80px; height: 80px; border: 1px dashed #476277; border-radius: 50%; color: #86a1b3; font-size: 28px; background: #0e1d2c; }\n#sgo-addon .sgo-intel-planet-details { display: grid; gap: 3px; min-width: 0; }\n#sgo-addon .sgo-intel-planet-caption { color: #86d8c6; font-size: 9px; font-weight: 700; letter-spacing: 1px; }\n#sgo-addon .sgo-intel-planet-details strong { color: #f0f7ff; font-size: 15px; }\n#sgo-addon .sgo-intel-planet-player { color: #b6c8df; font-size: 11px; }\n#sgo-addon .sgo-intel-planet-type { color: #a4ead8; font-size: 11px; font-weight: 600; }\n#sgo-addon .sgo-intel-planet-date { color: var(--sgo-muted); font-size: 10px; }\n#sgo-addon #sgo-intel-planet-attack { padding: 2px 0 10px; }\n#sgo-addon #sgo-intel-prepare-planet { width: 100%; margin-top: 9px; color: #ffe3b4; border-color: #b68b53; background: #4a3524; }\n#sgo-addon #sgo-intel-prepare-planet:hover:not(:disabled) { background: #65492e; }\n#sgo-addon .sgo-war-card-types { border-color: #735f84; box-shadow: inset 3px 0 #c6a5e8, 0 4px 12px #0002; }\n#sgo-addon #sgo-intel-types { max-height: 340px; overflow-y: auto; scrollbar-width: thin; }\n#sgo-addon .sgo-intel-type-row { display: flex; align-items: center; gap: 10px; margin-top: 7px; padding: 8px; border: 1px solid #344d61; border-radius: 9px; background: #0e1d2c; }\n#sgo-addon .sgo-intel-type-image { width: 40px; height: 40px; flex: 0 0 40px; background: url(\"https://stargame-online.cz/img/_new_sprite/planety_spr.png\") no-repeat; background-size: 40px 1600px; }\n#sgo-addon .sgo-intel-type-placeholder { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; border: 1px dashed #476277; border-radius: 50%; color: #86a1b3; }\n#sgo-addon .sgo-intel-type-details { display: grid; flex: 1; min-width: 0; gap: 1px; overflow-wrap: anywhere; font-size: 11px; }\n#sgo-addon .sgo-intel-type-details strong { color: #f0f7ff; }\n#sgo-addon .sgo-intel-type-details span { color: #a4ead8; }\n#sgo-addon .sgo-intel-type-details small, #sgo-addon .sgo-intel-type-unavailable { color: var(--sgo-muted); font-size: 10px; }\n#sgo-addon .sgo-intel-type-unavailable { max-width: 76px; text-align: right; }\n#sgo-addon .sgo-intel-type-row button { padding: 6px 8px; }\n#sgo-addon #sgo-intel-units p:not(.sgo-note) { margin-top: 7px; padding: 8px 10px; border-radius: 8px; background: #0e1d2c; color: #c8d8e9; }\n#sgo-addon .sgo-intel-finding span, #sgo-addon .sgo-intel-report small { color: var(--sgo-muted); font-size: 10px; }\n#sgo-addon #sgo-intel-reports { max-height: 32dvh; overflow: auto; scrollbar-width: thin; }\n#sgo-addon #sgo-intel-pending button { margin: 3px 4px 3px 0; }\n#sgo-addon .sgo-war > .sgo-note { margin: 0 0 8px; }\n#sgo-addon .sgo-war-status { margin: 0 0 12px; padding: 9px 11px; border-left: 3px solid #65dec3; border-radius: 6px; background: #152b36; color: #b6c8df; font-size: 11px; }\n#sgo-addon .sgo-war-status[data-state=error] { color: #ffa695; }\n#sgo-addon .sgo-war-card { min-width: 0; margin: 0 0 12px; padding: 14px; border: 1px solid #34475f; border-radius: 12px; background: linear-gradient(145deg, #1b2c42, #142236); box-shadow: 0 4px 12px #0002; }\n#sgo-addon .sgo-war-card > strong { display: block; margin-bottom: 9px; padding-bottom: 9px; border-bottom: 1px solid #3b5064; color: #f0f7ff; font-size: 13px; letter-spacing: .1px; }\n#sgo-addon .sgo-war-card-mission { border-color: #4a827f; box-shadow: inset 3px 0 #65dec3, 0 4px 12px #0002; }\n#sgo-addon .sgo-war-card-findings { border-color: #44677c; box-shadow: inset 3px 0 #74b8de, 0 4px 12px #0002; }\n#sgo-addon .sgo-war-card-attack { border-color: #79644b; box-shadow: inset 3px 0 #eac57c, 0 4px 12px #0002; }\n#sgo-addon .sgo-war-card p { margin: 4px 0; font-size: 11px; }\n#sgo-addon .sgo-war-defense-settings { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; margin: 6px 0; }\n#sgo-addon .sgo-war-defense-settings label { flex: 1; min-width: 70px; }\n#sgo-addon .sgo-war-defense-settings input { display: block; width: 100%; min-width: 0; margin-top: 3px; }\n#sgo-addon .sgo-war-defense-settings button { padding: 5px 7px; font-size: 10px; }\n#sgo-addon .sgo-war-repair-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }\n#sgo-addon #sgo-war-repair-all { padding: 8px 11px; background: #653721; border-color: #ffb56b; color: #ffe3b4; font-size: 11px; }\n#sgo-addon #sgo-war-repair-all:hover:not(:disabled) { background: #85492a; }\n#sgo-addon .sgo-war-repair-progress { margin: 8px 0; padding: 9px 10px; border: 1px solid #416776; border-radius: 8px; background: #102533; color: #c8d8e9; font-size: 11px; }\n#sgo-addon .sgo-war-repair-progress-heading { display: flex; align-items: center; gap: 7px; color: #b0f4e3; }\n#sgo-addon .sgo-war-repair-progress progress { display: block; width: 100%; height: 7px; margin: 7px 0; accent-color: #65dec3; }\n#sgo-addon .sgo-war-repair-progress progress[hidden] { display: none; }\n#sgo-addon #sgo-war-repair-count { margin-top: 5px; font-weight: 600; }\n#sgo-addon #sgo-war-repair-detail { margin-top: 4px; overflow-wrap: anywhere; }\n#sgo-addon .sgo-war-repair-spinner { width: 12px; height: 12px; flex: 0 0 12px; border: 2px solid #65dec355; border-top-color: #65dec3; border-radius: 50%; animation: sgo-repair-spin .8s linear infinite; }\n#sgo-addon .sgo-war-repair-progress:not([data-state=\"running\"]) .sgo-war-repair-spinner { display: none; }\n#sgo-addon .sgo-war-repair-progress[data-state=\"error\"] { border-color: #b3655d; color: #ffa695; }\n@keyframes sgo-repair-spin { to { transform: rotate(360deg); } }\n@media (prefers-reduced-motion: reduce) { #sgo-addon .sgo-war-repair-spinner { animation: none; } }\n#sgo-addon .sgo-war-action { color: #ffcb82; font-size: 11px; }\n#sgo-addon .sgo-war-action button, #sgo-addon .sgo-war-table button { margin: 3px 0; padding: 5px 7px; font-size: 10px; }\n#sgo-addon .sgo-war-ok { color: #83e0b3; font-size: 11px; }\n#sgo-addon .sgo-war-warning { color: #ffcb82; }\n#sgo-addon #sgo-parks-feature { padding: 14px 18px 18px; }\n#sgo-addon #sgo-parks-feature .sgo-feature-heading .sgo-hint { margin: 4px 0 12px; }\n#sgo-addon .sgo-parks-overview { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; }\n#sgo-addon #sgo-parks-goal { padding: 3px 8px; border-radius: 6px; background: #65dec314; color: var(--sgo-accent); font-size: 11px; text-align: right; overflow-wrap: anywhere; }\n#sgo-addon .sgo-parks-toolbar { display: flex; gap: 6px; margin-bottom: 10px; }\n#sgo-addon .sgo-parks-toolbar button { padding: 6px 10px; font-size: 11px; }\n#sgo-addon #sgo-parks-stop { color: #ffb1a3; border-color: #ff9a8955; background: #ff9a8910; }\n#sgo-addon #sgo-parks-feature details { margin: 6px 0; }\n#sgo-addon #sgo-parks-feature summary { cursor: pointer; width: fit-content; }\n#sgo-addon #sgo-parks-feature details .sgo-hint { margin: 6px 0; }\n#sgo-addon .sgo-parks-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; font-size: 11px; }\n#sgo-addon .sgo-parks-tools input { display: block; width: 100px; margin-top: 4px; }\n#sgo-addon .sgo-parks-tools button { padding: 6px 8px; font-size: 11px; }\n#sgo-addon .sgo-build-settings { display: grid; gap: 7px; margin: 8px 0; max-width: 240px; }\n#sgo-addon .sgo-build-settings > div { display: grid; grid-template-columns: 1fr 100px; align-items: center; gap: 8px; }\n#sgo-addon .sgo-build-settings label { display: flex; align-items: center; gap: 6px; color: var(--sgo-text); }\n#sgo-addon .sgo-build-settings input[type=number] { width: 100%; padding: 5px 8px; }\n#sgo-addon #sgo-parks-status { margin: 10px 0; font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }\n#sgo-addon #sgo-parks-progress { display: block; width: 100%; height: 6px; margin: 0 0 10px; accent-color: var(--sgo-accent); }\n#sgo-addon #sgo-parks-feature[aria-busy=true] #sgo-parks-status { color: #eac57c; }\n#sgo-addon #sgo-parks-legacy { margin: 8px 0; padding: 8px 10px; background: #ffcb8210; border: 1px solid #ffcb8233; border-radius: 8px; color: #ffcb82; }\n#sgo-addon #sgo-parks-errors { color: #ffb1a3; overflow-wrap: anywhere; }\n#sgo-addon .sgo-parks-selection { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--sgo-line); padding: 10px 0; }\n#sgo-addon .sgo-parks-selection button { padding: 0; border: 0; border-radius: 2px; background: transparent; font-size: 10px; color: #b6c8df; }\n#sgo-addon .sgo-parks-selection button:hover:not(:disabled) { background: transparent; color: var(--sgo-accent); }\n#sgo-addon #sgo-parks-selected { margin-left: auto; font-size: 10px; color: var(--sgo-muted); white-space: nowrap; }\n#sgo-addon .sgo-parks-scroll { max-height: 38dvh; overflow: auto; scrollbar-width: thin; scrollbar-color: #3a4d67 transparent; }\n#sgo-addon .sgo-parks-scroll:focus-visible { outline: 2px solid var(--sgo-accent); outline-offset: 2px; }\n#sgo-addon #sgo-parks-list { display: grid; gap: 7px; padding: 1px; }\n#sgo-addon .sgo-parks-card { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 10px; background: #152136; border: 1px solid var(--sgo-line); border-radius: 10px; }\n#sgo-addon .sgo-parks-card[data-selected=true] { border-color: #65dec377; background: #172e3b; box-shadow: 2px 0 0 var(--sgo-accent) inset; }\n#sgo-addon .sgo-parks-info { min-width: 0; }\n#sgo-addon .sgo-parks-card-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; font-size: 11px; }\n#sgo-addon .sgo-parks-card-title strong { overflow-wrap: anywhere; }\n#sgo-addon .sgo-parks-happiness { color: #eac57c; font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }\n#sgo-addon .sgo-parks-metrics { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: baseline; margin-top: 4px; font-size: 10px; font-variant-numeric: tabular-nums; }\n#sgo-addon .sgo-parks-metrics span, #sgo-addon .sgo-parks-space { color: var(--sgo-muted); }\n#sgo-addon .sgo-parks-add { color: var(--sgo-accent); font-size: 12px; }\n#sgo-addon :is(.sgo-parks-demolish, .sgo-parks-space) { display: block; margin-top: 3px; font-size: 10px; }\n#sgo-addon .sgo-parks-demolish { color: #ffcb82; }\n#sgo-addon .sgo-parks-card button { padding: 6px 7px; background: transparent; font-size: 10px; }\n#sgo-addon .sgo-parks-checkout { margin-top: 12px; border-top: 1px solid var(--sgo-line); padding-top: 10px; }\n#sgo-addon #sgo-parks-totals { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: #b6c8df; }\n#sgo-addon #sgo-parks-budget { margin: 6px 0; font-size: 11px; }\n#sgo-addon #sgo-parks-budget.sgo-parks-affordable { color: var(--sgo-accent); }\n#sgo-addon #sgo-parks-budget-refresh { margin-bottom: 8px; padding: 4px 7px; font-size: 10px; }\n#sgo-addon #sgo-parks-build { width: 100%; background: var(--sgo-accent); border-color: var(--sgo-accent); color: #102a29; font-size: 12px; padding: 9px 12px; }\n#sgo-addon #sgo-parks-build:hover:not(:disabled) { background: #8aeed8; }\n#sgo-addon .sgo-parks-checkout small { display: block; margin-top: 6px; color: var(--sgo-muted); font-size: 10px; text-align: center; }\n@media (max-width: 380px) {\n  #sgo-addon .sgo-parks-card { grid-template-columns: 22px minmax(0, 1fr); }\n  #sgo-addon .sgo-parks-card button { grid-column: 2; justify-self: start; }\n}\n#sgo-addon .sgo-war-table-scroll { max-height: 220px; overflow: auto; margin-top: 6px; scrollbar-width: thin; }\n#sgo-addon .sgo-war-table { width: 100%; border-collapse: collapse; font-size: 10px; }\n#sgo-addon .sgo-war-table th, #sgo-addon .sgo-war-table td { padding: 4px 3px; border-bottom: 1px solid #28374e; text-align: left; vertical-align: middle; }\n#sgo-addon .sgo-war-table th { position: sticky; top: 0; background: #152136; color: var(--sgo-muted); }\n#sgo-addon .sgo-war-attacks-scroll { max-height: 180px; overflow: auto; scrollbar-width: thin; }\n#sgo-addon .sgo-war-attacks-scroll td { vertical-align: top; overflow-wrap: anywhere; }\n#sgo-addon .sgo-war-attacks-scroll td:first-child { min-width: 76px; }\n#sgo-addon .sgo-war-attacks-scroll:focus-visible { outline: 2px solid var(--sgo-accent); outline-offset: 2px; }\n#sgo-addon .sgo-war-rename { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; color: var(--sgo-muted); }\n#sgo-addon .sgo-war-rename button { padding: 4px 7px; font-size: 10px; }\n#sgo-addon .sgo-war button.sgo-war-rename-button { display: inline-block; margin: 4px 3px; padding: 5px 8px; background: #653721; border-color: #ffb56b; color: #ffe3b4; font-weight: 700; }\n#sgo-addon .sgo-war button.sgo-war-rename-button:hover:not(:disabled) { background: #85492a; }\n#sgo-addon .sgo-war-renamed { display: block; color: #83e0b3; font-size: 10px; overflow-wrap: anywhere; }\n#sgo-addon #sgo-rename-feature { padding: 16px 18px 18px; }\n#sgo-addon #sgo-rename-feature .sgo-feature-heading .sgo-hint { margin: 6px 0 14px; }\n#sgo-addon .sgo-rename-tools { display: flex; align-items: stretch; gap: 8px; }\n#sgo-addon .sgo-rename-tools input { flex: 1; min-width: 0; background: #0e1c2c; }\n#sgo-addon .sgo-rename-tools input::placeholder { color: #8d9fb9; opacity: 1; }\n#sgo-addon .sgo-rename-tools button { flex-shrink: 0; padding: 8px 12px; color: #c4d5e9; font-size: 11px; }\n#sgo-addon #sgo-rename-status { margin: 10px 0; padding: 8px 10px; border: 1px solid #65dec32b; border-radius: 8px; background: #65dec30a; color: #b7d9d4; line-height: 1.5; overflow-wrap: anywhere; }\n#sgo-addon #sgo-rename-status.sgo-error { border-color: #ff9a8944; background: #ff9a890d; color: #ffb1a3; }\n#sgo-addon .sgo-rename-list { display: grid; gap: 7px; max-height: 38dvh; overflow: auto; padding: 1px; scrollbar-width: thin; scrollbar-color: #3a4d67 transparent; }\n#sgo-addon .sgo-rename-list:focus-visible { outline: 2px solid var(--sgo-accent); outline-offset: 2px; }\n#sgo-addon .sgo-rename-list > .sgo-hint { margin: 0; padding: 18px 12px; border: 1px dashed #364860; border-radius: 10px; text-align: center; }\n#sgo-addon .sgo-rename-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 10px 11px; border: 1px solid var(--sgo-line); border-radius: 10px; background: #152136; }\n#sgo-addon .sgo-rename-row > div { min-width: 0; overflow-wrap: anywhere; }\n#sgo-addon .sgo-rename-row strong, #sgo-addon .sgo-rename-row span { display: block; }\n#sgo-addon .sgo-rename-row strong { color: var(--sgo-text); font-size: 12px; line-height: 1.4; }\n#sgo-addon .sgo-rename-row span { margin-top: 3px; color: var(--sgo-muted); font-size: 11px; line-height: 1.4; }\n#sgo-addon .sgo-rename-row button { flex-shrink: 0; padding: 6px 9px; border-color: #65dec355; background: #65dec311; color: var(--sgo-accent); font-size: 11px; }\n#sgo-addon .sgo-rename-row button:hover:not(:disabled) { border-color: #65dec3; background: #65dec325; }\n#sgo-addon .sgo-war-attack-planet { display: block; width: 100%; margin-top: 4px; font-size: 10px; }\n#sgo-addon .sgo-war-spy-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 6px; padding: 5px 0; border-top: 1px solid #28374e; font-size: 10px; overflow-wrap: anywhere; }\n#sgo-addon .sgo-war-spy-row time { color: var(--sgo-muted); }\n#sgo-addon .sgo-war-spy-row b { color: #ffcb82; font-size: 9px; }\n#sgo-addon #sgo-guardian-refresh { padding: 5px 9px; font-size: 11px; }\n#sgo-addon .sgo-watch-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; color: var(--sgo-text); text-decoration: none; font-size: 11px; line-height: 1.35; border-bottom: 1px solid #28374e66; min-width: 0; }\n#sgo-addon .sgo-watch-row::before { content: \"\"; width: 7px; height: 7px; border-radius: 50%; background: #f1b363; flex-shrink: 0; }\n#sgo-addon .sgo-watch-row strong { width: 84px; flex-shrink: 0; white-space: nowrap; }\n#sgo-addon .sgo-watch-row .sgo-watch-detail,\n#sgo-addon .sgo-watch-row > span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #f1b363; }\n#sgo-addon .sgo-watch-row[data-status=ok] :is(.sgo-watch-detail, > span) { color: #80dc9c; }\n#sgo-addon .sgo-watch-row[data-status=action] :is(.sgo-watch-detail, > span) { color: #ff8e83; }\n#sgo-addon .sgo-watch-row[data-status=ok]::before { background: #80dc9c; }\n#sgo-addon .sgo-watch-row[data-status=action]::before { background: #ff8e83; }\n#sgo-addon .sgo-watch-row[data-key=nn] { flex-wrap: wrap; }\n#sgo-addon .sgo-watch-row[data-key=nn] strong { width: auto; }\n#sgo-addon .sgo-watch-row[data-key=nn] .sgo-watch-detail { white-space: normal; overflow: visible; text-overflow: clip; flex-basis: 130px; }\n\n\n\n#sgo-addon .sgo-casino-actions,\n#sgo-addon .sgo-nn-actions { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; font-size: 11px; white-space: nowrap; }\n#sgo-addon :is(.sgo-casino-actions, .sgo-nn-actions)[hidden] { display: none !important; }\n#sgo-addon #sgo-casino-bet { padding: 2px 7px; font-size: 11px; border-color: #65dec366; color: var(--sgo-accent); white-space: nowrap; }\n#sgo-addon .sgo-casino-random { display: inline-flex; align-items: center; gap: 4px; color: var(--sgo-muted); font-size: 10px; cursor: pointer; white-space: nowrap; }\n#sgo-addon #sgo-guardian-feature .sgo-casino-random input { display: inline-block; width: auto; margin: 0; }\n\n\n#sgo-addon #sgo-nn-start { padding: 2px 7px; font-size: 11px; border-color: #ff8e8388; color: #ffb1a3; white-space: nowrap; }\n#sgo-addon #sgo-nn-stop { padding: 2px 7px; font-size: 11px; white-space: nowrap; }\n#sgo-addon #sgo-nn-stop:not(:disabled) { border-color: #ff8e8388; color: #ffb1a3; background: #ff9a8918; }\n#sgo-addon .sgo-nn-settings { margin: 8px 0; border: 1px solid #3b5064; border-radius: 10px; background: #112233; font-size: 11px; }\n#sgo-addon .sgo-nn-settings summary { padding: 10px 12px; cursor: pointer; color: #a4ead8; font-weight: 700; }\n#sgo-addon .sgo-nn-settings[open] summary { border-bottom: 1px solid #334b60; }\n#sgo-addon .sgo-nn-content { display: grid; gap: 8px; padding: 10px; }\n#sgo-addon .sgo-nn-card { min-width: 0; padding: 10px; border: 1px solid #334b60; border-radius: 9px; background: #0e1d2c; }\n#sgo-addon .sgo-nn-card h4 { margin: 0 0 6px; color: #e6edf7; font-size: 12px; line-height: 1.3; }\n#sgo-addon .sgo-nn-overview { border-left: 3px solid #65dec3; }\n#sgo-addon .sgo-nn-overview p { margin: 4px 0; color: #c8d8e9; overflow-wrap: anywhere; }\n#sgo-addon .sgo-nn-help { margin: 4px 0 8px; color: var(--sgo-muted); font-size: 10px; line-height: 1.45; }\n#sgo-addon .sgo-nn-settings label { display: grid; gap: 4px; min-width: 0; color: #b7c8d9; }\n#sgo-addon .sgo-nn-source { margin-top: 9px; }\n#sgo-addon .sgo-nn-settings select { width: 100%; min-width: 0; font-size: 11px; }\n#sgo-addon .sgo-nn-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }\n#sgo-addon #sgo-guardian-feature .sgo-nn-settings input:not([type=checkbox]) { width: 100%; min-width: 0; margin: 0; font-size: 11px; }\n#sgo-addon .sgo-nn-settings label.sgo-nn-day { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; cursor: pointer; }\n#sgo-addon #sgo-guardian-feature .sgo-nn-day input { width: auto; margin: 0; }\n#sgo-addon .sgo-nn-add-fields .sgo-nn-day { align-self: center; }\n#sgo-addon .sgo-nn-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }\n#sgo-addon .sgo-nn-settings button { padding: 6px 9px; font-size: 11px; }\n#sgo-addon #sgo-nn-add { border-color: #65dec355; color: #a4ead8; }\n#sgo-addon .sgo-nn-feedback:not(:empty) { margin: 8px 0 0; color: #a4ead8; line-height: 1.4; }\n#sgo-addon .sgo-nn-feedback[data-error=\"true\"] { color: #ffb1a3; }\n#sgo-addon .sgo-nn-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; padding: 8px; border: 1px solid #334b60; border-radius: 7px; background: #142638; }\n#sgo-addon .sgo-nn-entry strong { flex-basis: 100%; color: #e6edf7; }\n#sgo-addon #sgo-guardian-feature .sgo-nn-entry input { flex: 1 1 105px; width: auto; }\n#sgo-addon .sgo-watch-settings { font-size: 11px; color: var(--sgo-muted); }\n#sgo-addon :is(.sgo-watch-row, .sgo-watch-settings summary):focus-visible { outline: 2px solid var(--sgo-accent); outline-offset: 3px; }\n#sgo-addon #sgo-guardian-status { margin: 3px 0; font-size: 10px; }\n#sgo-addon #sgo-guardian-feature input { display: block; width: 100%; min-width: 0; margin: 5px 0 10px; }\n#sgo-addon #sgo-ranking { border-top: 1px solid var(--sgo-line); margin-top: 8px; padding-top: 6px; }\n#sgo-addon .sgo-ranking-heading { color: var(--sgo-muted); font-size: 11px; font-weight: 600; text-decoration: none; }\n#sgo-addon .sgo-ranking-row, #sgo-addon .sgo-ranking-columns { display: grid; grid-template-columns: minmax(0, 1.9fr) .5fr 1fr 1fr 1.15fr .4fr; gap: 4px; align-items: center; font-size: 10px; }\n#sgo-addon .sgo-ranking-columns { color: var(--sgo-muted); font-size: 9px; margin-top: 3px; }\n#sgo-addon .sgo-ranking-row { padding: 3px 0; border-bottom: 1px solid #28374e66; color: var(--sgo-text); text-decoration: none; min-height: 29px; }\n#sgo-addon .sgo-ranking-row > span, #sgo-addon .sgo-ranking-columns > span:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }\n#sgo-addon .sgo-ranking-player { min-width: 0; line-height: 1.25; }\n#sgo-addon .sgo-ranking-player strong, #sgo-addon .sgo-ranking-player span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#sgo-addon .sgo-ranking-player span { color: var(--sgo-muted); font-size: 9px; }\n#sgo-addon #sgo-ranking > .sgo-note { margin: 3px 0 0; font-size: 9px; }\n#sgo-addon .sgo-footer { padding: 5px 12px; font-size: 10px; line-height: 1.3; }\n#sgo-addon :is(.sgo-ranking-heading,.sgo-ranking-row):focus-visible { outline: 2px solid var(--sgo-accent); outline-offset: 3px; }\n#sgo-addon .sgo-sector-scroll { max-height: 48dvh; overflow: auto; scrollbar-width: thin; }\n#sgo-addon .sgo-sector-actions { display: flex; gap: 8px; margin: 10px 0; }\n#sgo-addon #sgo-sectors-prefill { border-color: #65dec366; color: var(--sgo-accent); }\n#sgo-addon .sgo-sector-summary { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--sgo-line); color: var(--sgo-muted); font-size: 12px; }\n#sgo-addon .sgo-sector-summary strong { background: #65dec314; border-radius: 20px; padding: 3px 10px; color: var(--sgo-accent); font-size: 11px; }\n#sgo-addon .sgo-sector-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 1fr) 44px; align-items: center; gap: 8px; padding: 7px 10px; margin: 0; min-height: 43px; border-bottom: 1px solid var(--sgo-line); background: #152136; }\n#sgo-addon .sgo-sector-card:nth-child(even) { background: #121e30; }\n#sgo-addon .sgo-sector-card:first-child { box-shadow: 2px 0 0 #eac57c inset; }\n#sgo-addon .sgo-sector-heading { min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; }\n#sgo-addon .sgo-sector-heading strong { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }\n#sgo-addon .sgo-sector-card small { color: var(--sgo-muted); font-size: 9px; }\n#sgo-addon .sgo-sector-margin { text-align: right; }\n#sgo-addon .sgo-sector-margin b { display: inline-block; color: var(--sgo-accent); background: #65dec310; border-radius: 5px; padding: 2px 5px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }\n#sgo-addon .sgo-sector-card:first-child .sgo-sector-margin b { color: #eac57c; }\n#sgo-addon .sgo-sector-nearby { border-top: 1px solid #53647d; margin-top: 14px; padding-top: 10px; }\n#sgo-addon .sgo-sector-nearby h4 { margin: 0 0 8px; color: var(--sgo-muted); font: inherit; font-size: 11px; font-weight: 600; }\n#sgo-addon .sgo-sector-nearby .sgo-sector-card:first-child { box-shadow: none; }\n#sgo-addon .sgo-sector-nearby .sgo-sector-margin b { color: #eac57c; background: #eac57c10; }\n#sgo-addon .sgo-sector-comparison { min-width: 0; display: flex; flex-direction: column; font-size: 10px; line-height: 1.3; color: var(--sgo-muted); }\n#sgo-addon .sgo-sector-comparison strong { color: #b7e9dd; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }\n#sgo-addon .sgo-sector-comparison span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#sgo-addon .sgo-sector-links { display: flex; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--sgo-line); }\n#sgo-addon .sgo-sector-links a { color: var(--sgo-muted); font-size: 10px; text-decoration: none; }\n#sgo-addon .sgo-sector-links a:hover { color: var(--sgo-accent); text-decoration: underline; }\n#sgo-addon[data-mobile=true] {\n  left: var(--sgo-mobile-left); top: var(--sgo-mobile-top); right: auto;\n  width: var(--sgo-mobile-width); height: var(--sgo-mobile-height); max-height: none;\n  transform: scale(var(--sgo-mobile-scale)); transform-origin: top left;\n  border-radius: 0; font-size: 14px;\n}\n#sgo-addon[data-mobile=true]:not(.sgo-mobile-open) {\n  pointer-events: none; background: none; border: 0; box-shadow: none;\n}\n#sgo-addon[data-mobile=true]:not(.sgo-mobile-open) > :not(#sgo-launcher) { display: none !important; }\n#sgo-addon[data-mobile=true]:not(.sgo-mobile-open) #sgo-launcher {\n  display: block; position: absolute; right: max(12px, env(safe-area-inset-right));\n  bottom: max(12px, env(safe-area-inset-bottom)); width: 52px; height: 52px;\n  padding: 0; border-radius: 50%; pointer-events: auto; color: var(--sgo-accent);\n  background: #142a38; border: 1px solid #65dec388; box-shadow: 0 3px 14px #0008;\n}\n#sgo-addon[data-mobile=true][data-state=running] #sgo-launcher::after,\n#sgo-addon[data-mobile=true][data-state=waiting] #sgo-launcher::after,\n#sgo-addon[data-mobile=true][data-state=error] #sgo-launcher::after {\n  content: \"\"; position: absolute; top: 1px; right: 1px; width: 10px; height: 10px;\n  border-radius: 50%; background: var(--sgo-accent); border: 2px solid #142a38;\n}\n#sgo-addon[data-mobile=true][data-state=error] #sgo-launcher::after { background: #ffa695; }\n#sgo-addon[data-mobile=true] header {\n  padding: 0;\n}\n#sgo-addon[data-mobile=true] #sgo-collapse { min-height: 44px; padding: max(10px, env(safe-area-inset-top)) 12px 10px; flex-shrink: 0; }\n#sgo-addon[data-mobile=true] #sgo-collapse-icon { font-size: 26px; }\n#sgo-addon[data-mobile=true] .sgo-body { flex: 1; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }\n#sgo-addon[data-mobile=true] :is(button,input,select) { min-height: 44px; touch-action: manipulation; }\n#sgo-addon[data-mobile=true] :is(input,select) { font-size: 16px; }\n#sgo-addon[data-mobile=true] input[type=checkbox] { width: 22px; height: 22px; min-height: 22px; }\n#sgo-addon[data-mobile=true] .sgo-quantity { grid-template-columns: minmax(0, 1fr); }\n#sgo-addon[data-mobile=true] :is(.sgo-pop-scroll,.sgo-sector-scroll) { max-height: none; overflow: visible; }\n#sgo-addon[data-mobile=true] .sgo-view { height: auto; min-height: 140px; overflow: visible; }\n#sgo-addon[data-mobile=true] #sgo-activity-view { height: 55dvh; min-height: 180px; }\n#sgo-addon[data-mobile=true] :is(#sgo-population-feature,#sgo-sectors-feature) { padding: 12px; }\n#sgo-addon[data-mobile=true] .sgo-sector-card { min-height: 44px; }\n#sgo-addon[data-mobile=true] .sgo-watch-row { min-height: 44px; }\n#sgo-addon[data-mobile=true] .sgo-ranking-row { min-height: 44px; }\n@media (prefers-reduced-motion: reduce) {\n  #sgo-addon button { transition: none; }\n}\ntr.sgo-prefilled-planet > td {\n  background: #193e43 !important;\n  border-top: 2px solid #65dec3 !important;\n  border-bottom: 2px solid #65dec3 !important;\n}\ntr.sgo-prefilled-planet > td:first-child { border-left: 3px solid #65dec3 !important; }\ntr.sgo-prefilled-planet > td:last-child { border-right: 3px solid #65dec3 !important; }\ntr.sgo-prefilled-planet > td a { color: #b7ffea !important; font-weight: bold; }\n#sgo-nn-alert.sgo-nn-alert-overlay {\n  position: fixed; inset: 0; z-index: 2147483647;\n  display: flex; align-items: center; justify-content: center;\n  background: rgba(15, 5, 5, 0.72); cursor: pointer;\n  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;\n}\n#sgo-nn-alert .sgo-nn-alert-box {\n  width: min(440px, 88vw); min-height: 260px; padding: 28px 24px;\n  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;\n  background: linear-gradient(145deg, #c91c1c, #7d0c0c);\n  border: 4px solid #ff9d92; border-radius: 18px;\n  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85), 0 0 40px rgba(255, 70, 55, 0.6);\n  color: #fff; text-align: center; user-select: none;\n}\n#sgo-nn-alert .sgo-nn-alert-box strong { font-size: clamp(32px, 6vw, 48px); font-weight: 800; letter-spacing: 0.04em; }\n#sgo-nn-alert .sgo-nn-alert-box span { font-size: 16px; color: #ffe2de; }\n#sgo-nn-alert .sgo-nn-alert-box small { font-size: 12px; color: #ffbbb3; opacity: 0.9; }");
+GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-text: #e6edf7;\n  --sgo-muted: #8d9fb9;\n  --sgo-line: #28374e;\n  --sgo-accent: #65dec3;\n  position: fixed;\n  right: 16px;\n  top: 16px;\n  width: min(440px, calc(100vw - 32px));\n  max-height: calc(100dvh - 32px);\n  z-index: 2147483647;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  background: #101a2b;\n  color: var(--sgo-text);\n  border: 1px solid #35445c;\n  border-radius: 16px;\n  box-shadow: 0 16px 64px #0009, 0 1px 0 #ffffff0a inset;\n  font: 13px/1.5 \"Segoe UI\", system-ui, sans-serif;\n  color-scheme: dark;\n}\n#sgo-addon *, #sgo-addon *::before, #sgo-addon *::after { box-sizing: border-box; }\n#sgo-addon [hidden] { display: none !important; }\n#sgo-addon #sgo-launcher { display: none; }\n#sgo-addon header {\n  display: flex; justify-content: space-between; align-items: center;\n  padding: 0; border-bottom: 1px solid var(--sgo-line); flex-shrink: 0;\n  background: linear-gradient(120deg, #1a2c42, #131e31);\n}\n#sgo-addon .sgo-brand { display: flex; align-items: center; gap: 8px; line-height: 1.25; }\n#sgo-addon .sgo-brand-icon {\n  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;\n  color: var(--sgo-accent); background: #65dec311; border: 1px solid #65dec344;\n  font-size: 22px; font-weight: 700;\n}\n#sgo-addon .sgo-eyebrow { display: block; color: var(--sgo-muted); font-size: 9px; font-weight: 700; letter-spacing: 1.6px; }\n#sgo-addon .sgo-brand-title { display: block; color: var(--sgo-text); font-size: 14px; font-weight: 650; letter-spacing: -.3px; }\n#sgo-addon .sgo-body { display: flex; flex-direction: column; min-height: 0; overflow: auto; }\n#sgo-addon button, #sgo-addon input, #sgo-addon select {\n  font: inherit; color: var(--sgo-text); background: #1c2a40;\n  border: 1px solid #364860; border-radius: 8px; padding: 8px 10px; margin: 0;\n}\n#sgo-addon button { cursor: pointer; transition: background .15s, border-color .15s; font-weight: 600; }\n#sgo-addon button:hover:not(:disabled) { background: #293d57; border-color: #6984a6; }\n#sgo-addon :is(button,input,select):focus-visible { outline: 2px solid var(--sgo-accent); outline-offset: 3px; }\n#sgo-addon :is(button,input,select):disabled { opacity: .4; cursor: not-allowed; }\n#sgo-addon #sgo-collapse { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 46px; padding: 9px 12px; border: 0; border-radius: 0; background: transparent; color: var(--sgo-muted); text-align: left; }\n#sgo-addon #sgo-collapse-icon { font-size: 18px; }\n#sgo-addon #sgo-collapse:focus-visible { outline-offset: -3px; }\n#sgo-addon .sgo-target { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 18px 20px 12px; }\n#sgo-addon .sgo-target strong { display: block; font-size: 19px; font-weight: 650; letter-spacing: -.4px; margin-top: 5px; }\n#sgo-addon .sgo-target select { display: block; margin-top: 5px; font-size: 13px; font-weight: 600; max-width: 250px; }\n#sgo-addon .sgo-target-tag { color: var(--sgo-accent); letter-spacing: .3px; margin-left: 7px; font-weight: 500; text-transform: none; }\n#sgo-addon #sgo-load { background: transparent; font-size: 12px; color: #b6c8df; padding: 7px 12px; }\n#sgo-addon .sgo-status-box { margin: 0 20px 12px; border: 1px solid var(--sgo-line); background: #152136; border-radius: 10px; padding: 10px 12px; }\n#sgo-addon #sgo-state { color: var(--sgo-accent); font-size: 9px; font-weight: 750; letter-spacing: 1.2px; }\n#sgo-addon #sgo-state::before { content: \"\"; display: inline-block; width: 6px; height: 6px; background: currentColor; border-radius: 50%; margin: 0 6px 1px 0; }\n#sgo-addon .sgo-status { color: #b6c8df; font-size: 12px; margin-top: 3px; overflow-wrap: anywhere; }\n#sgo-addon[data-state=error] #sgo-state { color: #ffa695; }\n#sgo-addon[data-state=error] .sgo-status-box { border-color: #a5534a66; background: #30202a; }\n#sgo-addon[data-state=waiting] #sgo-state, #sgo-addon[data-state=loading] #sgo-state { color: #eac57c; }\n#sgo-addon .sgo-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 0 20px 18px; }\n#sgo-addon #sgo-start { background: var(--sgo-accent); border-color: var(--sgo-accent); color: #102a29; padding: 10px 14px; }\n#sgo-addon #sgo-start span { float: right; font-size: 16px; }\n#sgo-addon #sgo-start:hover:not(:disabled) { background: #8aeed8; }\n#sgo-addon #sgo-stop { background: #ff9a8910; border-color: #ff9a8933; color: #ffb1a3; padding-inline: 16px; }\n#sgo-addon .sgo-tabs { display: flex; gap: 20px; padding: 0 20px; border-bottom: 1px solid var(--sgo-line); flex-shrink: 0; }\n#sgo-addon .sgo-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--sgo-muted); padding: 0 2px 11px; }\n#sgo-addon .sgo-tabs button[aria-selected=true] { border-bottom-color: var(--sgo-accent); color: var(--sgo-text); }\n#sgo-addon .sgo-tabs button:hover { background: none; }\n#sgo-addon .sgo-tabs span { display: inline-block; min-width: 20px; padding: 0 5px; margin-left: 4px; background: #26364d; border-radius: 5px; font-size: 10px; font-variant-numeric: tabular-nums; }\n#sgo-addon .sgo-view { height: min(420px, 44dvh); min-height: 140px; overflow: auto; padding: 0 20px 12px; scrollbar-width: thin; scrollbar-color: #3a4d67 transparent; }\n#sgo-addon .sgo-hint { color: var(--sgo-muted); font-size: 11px; line-height: 1.7; margin: 13px 0; }\n#sgo-addon .sgo-hint strong { color: #b6c8df; font-weight: 500; }\n#sgo-addon .sgo-attack { min-width: 0; margin: 0 0 9px; padding: 12px; border: 1px solid var(--sgo-line); background: #152136; border-radius: 10px; }\n#sgo-addon .sgo-attack[data-selected=true] { border-color: #65dec365; background: #172e3b; box-shadow: 2px 0 0 var(--sgo-accent) inset; }\n#sgo-addon .sgo-attack legend { float: left; width: 100%; padding: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }\n#sgo-addon .sgo-attack legend + * { clear: both; }\n#sgo-addon .sgo-attack-title { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; cursor: pointer; }\n#sgo-addon input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--sgo-accent); flex-shrink: 0; cursor: pointer; }\n#sgo-addon .sgo-limit { color: #a6b9d1; font-size: 11px; font-variant-numeric: tabular-nums; background: #0c1728; padding: 2px 7px; border-radius: 5px; white-space: nowrap; }\n#sgo-addon .sgo-attack-preview { color: var(--sgo-muted); font-size: 11px; padding-left: 24px; }\n#sgo-addon .sgo-attack[data-unavailable] { background: #111d2e; border-style: dashed; }\n#sgo-addon .sgo-attack[data-unavailable] .sgo-attack-title { color: var(--sgo-muted); }\n#sgo-addon .sgo-note { color: var(--sgo-muted); font-size: 11px; overflow-wrap: anywhere; line-height: 1.6; }\n#sgo-addon .sgo-attack-body { border-top: 1px solid #65dec322; margin-top: 11px; padding-top: 2px; }\n#sgo-addon .sgo-quantity { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; margin-top: 10px; }\n#sgo-addon .sgo-unit-name { grid-column: 1 / -1; color: #b6c8df; font-size: 11px; }\n#sgo-addon input[type=number] { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; background: #0e1c2c; }\n#sgo-addon .sgo-quantity button { font-size: 11px; font-weight: 500; white-space: nowrap; color: #b7cde3; }\n#sgo-addon .sgo-quantity button[aria-pressed=true] { color: var(--sgo-accent); border-color: #65dec366; background: #65dec30a; }\n#sgo-addon .sgo-planet { display: block; color: #b6c8df; font-size: 11px; margin-top: 11px; }\n#sgo-addon select { display: block; width: 100%; min-width: 0; margin-top: 5px; font-size: 12px; background: #0e1c2c; }\n#sgo-addon #sgo-activity-view { padding: 0; overflow: hidden; display: flex; flex-direction: column; }\n#sgo-addon .sgo-log-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 11px 20px; color: var(--sgo-muted); font-size: 10px; border-bottom: 1px solid #28374e66; }\n#sgo-addon #sgo-export { padding: 4px 8px; font-size: 10px; background: transparent; }\n#sgo-addon .sgo-log { overflow: auto; flex: 1; min-height: 0; padding: 0 20px 8px; scrollbar-width: thin; scrollbar-color: #3a4d67 transparent; }\n#sgo-addon .sgo-log p { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; margin: 0; padding: 11px 0; border-bottom: 1px solid #28374e80; color: #a7bad1; font: 11px/1.65 \"Segoe UI\", sans-serif; }\n#sgo-addon .sgo-log time { color: #8196b0; font: 10px/1.6 ui-monospace, monospace; }\n#sgo-addon .sgo-log-badge { justify-self: start; font-size: 8px; letter-spacing: .7px; font-weight: 700; padding: 1px 5px; background: #83b9ff12; color: #93b9e8; border-radius: 4px; }\n#sgo-addon .sgo-log-message { grid-column: 1 / -1; overflow-wrap: anywhere; white-space: pre-wrap; }\n#sgo-addon p[data-level=error] .sgo-log-badge { color: #ffb1a3; background: #ff9a8918; }\n#sgo-addon p[data-level=warn] .sgo-log-badge { color: #eac57c; background: #eac57c18; }\n#sgo-addon p[data-level=success] .sgo-log-badge { color: var(--sgo-accent); background: #65dec318; }\n#sgo-addon p[data-level=error] .sgo-log-message { color: #ffb1a3; }\n#sgo-addon .sgo-footer { display: flex; align-items: center; gap: 7px; padding: 11px 20px; border-top: 1px solid var(--sgo-line); background: #0e1828; min-width: 0; flex-shrink: 0; }\n#sgo-addon .sgo-footer-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--sgo-accent); flex-shrink: 0; }\n#sgo-addon #sgo-latest { color: var(--sgo-muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n#sgo-addon .sgo-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 12px; border-bottom: 1px solid var(--sgo-line); }\n#sgo-addon .sgo-navigation button { border: 0; background: none; padding: 0; color: var(--sgo-accent); font-size: 11px; }\n#sgo-addon #sgo-feature-name { color: var(--sgo-muted); font-size: 11px; }\n#sgo-addon #sgo-home { padding: 6px 12px; }\n#sgo-addon .sgo-feature-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }\n#sgo-addon .sgo-feature-card { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; min-height: 48px; text-align: left; padding: 7px; margin: 0; }\n#sgo-addon .sgo-feature-card > span:nth-child(2) { flex: 1; min-width: 0; }\n#sgo-addon .sgo-feature-card strong { display: block; font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }\n#sgo-addon[data-feature=missions]:not([data-mobile=true]):has(.sgo-body:not([hidden])) { width: min(380px, calc(100vw - 32px)); height: min(850px, calc(100dvh - 32px)); }\n#sgo-addon[data-feature=missions] .sgo-body { flex: 1; overflow: hidden; }\n#sgo-addon[data-feature=missions] .sgo-navigation { flex-shrink: 0; }\n#sgo-addon #sgo-missions-feature { flex: 1; min-height: 0; }\n#sgo-addon .sgo-missions { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; padding: 10px; }\n#sgo-addon .sgo-missions-workspace { display: grid; grid-template-rows: minmax(0, 55fr) minmax(140px, 45fr); gap: 8px; flex: 1; min-height: 0; }\n#sgo-addon .sgo-missions-controls { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-height: 0; overflow: auto; }\n#sgo-addon .sgo-missions-intro { display: flex; align-items: center; justify-content: space-between; gap: 12px; }\n#sgo-addon .sgo-missions-intro h2 { margin: 3px 0 0; color: var(--sgo-text); font-size: 19px; line-height: 1.2; }\n#sgo-addon .sgo-missions-badge { padding: 4px 8px; border: 1px solid #65dec333; border-radius: 6px; color: #a4ead8; background: #65dec30d; font-size: 10px; white-space: nowrap; }\n#sgo-addon .sgo-missions-card, #sgo-addon .sgo-missions-progress { min-width: 0; padding: 10px; border: 1px solid #33475e; border-radius: 10px; background: #152136; }\n#sgo-addon .sgo-missions-card { position: relative; }\n#sgo-addon .sgo-missions-card:has(.sgo-missions-info:is(:hover,:focus-within)) { z-index: 1; }\n#sgo-addon .sgo-missions :is(h3,h4) { margin: 0; color: var(--sgo-text); font-size: 13px; line-height: 1.4; }\n#sgo-addon .sgo-missions-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding-bottom: 6px; border-bottom: 1px solid #33475e; }\n#sgo-addon .sgo-missions-section-heading h3 { min-width: 0; color: var(--sgo-accent); font-size: 13px; overflow-wrap: anywhere; }\n#sgo-addon .sgo-missions-info { flex-shrink: 0; }\n#sgo-addon .sgo-missions-info-button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; color: var(--sgo-accent); font-size: 12px; }\n#sgo-addon[data-mobile=true] .sgo-missions-info-button { width: 44px; height: 44px; }\n#sgo-addon .sgo-missions-help { position: absolute; z-index: 2; top: 38px; right: 0; width: 250px; max-width: calc(100vw - 60px); max-height: 250px; overflow: auto; padding: 9px; border: 1px solid #536a83; border-radius: 7px; background: #0e1c2c; color: #d3e2ef; font-size: 11px; line-height: 1.5; visibility: hidden; }\n#sgo-addon .sgo-missions-ships .sgo-missions-help { left: 0; right: auto; }\n#sgo-addon[data-mobile=true] .sgo-missions-help { top: 60px; }\n#sgo-addon .sgo-missions-teams .sgo-missions-help { top: auto; bottom: calc(100% - 10px); }\n#sgo-addon .sgo-missions-info:is(:hover,:focus-within) .sgo-missions-help { visibility: visible; }\n#sgo-addon .sgo-missions-help p { margin: 0 0 7px; }\n#sgo-addon .sgo-missions-help p:last-child { margin-bottom: 0; }\n#sgo-addon .sgo-missions-button { width: 100%; margin-top: 7px; padding: 6px 10px; border-color: #65dec355; background: #1d3c45; color: #b0f4e3; font-size: 12px; }\n#sgo-addon .sgo-missions-button:hover:not(:disabled) { background: #28525a; border-color: #65dec3; }\n#sgo-addon .sgo-missions-warning { margin: 8px 0 0; color: #eac57c; font-size: 10px; line-height: 1.4; }\n#sgo-addon .sgo-ships-selection { min-width: 0; margin: 7px 0 0; padding: 6px; border: 1px solid #33475e; border-radius: 7px; color: #c8d8e9; font-size: 11px; }\n#sgo-addon .sgo-ships-selection legend { padding: 0 5px; font-weight: 600; }\n#sgo-addon .sgo-ship-item, #sgo-addon .sgo-ship-mission { display: flex; align-items: flex-start; gap: 8px; padding: 6px; line-height: 1.45; }\n#sgo-addon :is(.sgo-ship-item,.sgo-ship-mission) > span { min-width: 0; overflow-wrap: anywhere; }\n#sgo-addon .sgo-ship-item input, #sgo-addon .sgo-ship-mission input { flex: 0 0 auto; margin: 2px 0 0; }\n#sgo-addon .sgo-ship-mission + .sgo-ship-mission { border-top: 1px solid #33475e; }\n#sgo-addon .sgo-ship-mission strong { color: #b0f4e3; overflow-wrap: anywhere; }\n#sgo-addon .sgo-ship-mission-details { display: block; margin-top: 3px; color: #b7c8d9; white-space: pre-wrap; overflow-wrap: anywhere; }\n#sgo-addon .sgo-ship-rewards { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 4px; color: #b7c8d9; }\n#sgo-addon .sgo-ship-rewards img { display: inline-block; width: 18px; height: 18px; object-fit: contain; }\n#sgo-addon .sgo-ship-cost { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 4px; color: #b7c8d9; }\n#sgo-addon .sgo-ship-cost > span { white-space: pre-wrap; }\n#sgo-addon .sgo-ship-cost img { display: inline-block; width: 18px; height: 18px; object-fit: contain; }\n#sgo-addon .sgo-missions-progress-heading, #sgo-addon .sgo-missions-log-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#sgo-addon #sgo-missions-stop { padding: 5px 9px; border-color: #ff9a8944; background: #ff9a8910; color: #ffb1a3; font-size: 11px; }\n#sgo-addon #sgo-missions-status { margin: 7px 0 0; color: #b7c8d9; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }\n#sgo-addon .sgo-missions-progress-count:not(:empty) { margin: 9px 0 0; color: var(--sgo-accent); font-size: 11px; font-weight: 600; }\n#sgo-addon #sgo-missions-pending { margin-top: 10px; padding: 10px; border: 1px solid #746744; border-radius: 7px; color: #eac57c; font-size: 11px; }\n#sgo-addon #sgo-missions-pending p { margin: 0 0 8px; }\n#sgo-addon #sgo-missions-pending button { font-size: 11px; }\n#sgo-addon .sgo-missions-log-heading { margin-top: 12px; padding-top: 10px; border-top: 1px solid #33475e; color: #c8d8e9; font-size: 11px; }\n#sgo-addon .sgo-missions-log-heading span { color: var(--sgo-muted); font-size: 10px; }\n#sgo-addon .sgo-missions-progress { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }\n#sgo-addon .sgo-missions-progress-info { flex: 0 1 auto; min-height: 0; max-height: 50%; overflow: auto; }\n#sgo-addon .sgo-missions-log { flex: 1; min-height: 40px; margin-top: 7px; padding: 9px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #28374e; border-radius: 7px; background: #0e1c2c; color: #b7c8d9; font-size: 11px; line-height: 1.5; }\n#sgo-addon .sgo-missions-log-error { color: #ffb1a3; font-weight: 600; }\n#sgo-addon .sgo-missions-log:empty::before { content: \"Zatiaľ bez udalostí.\"; color: var(--sgo-muted); }\n#sgo-addon .sgo-feature-icon { color: var(--sgo-accent); font-size: 11px; font-weight: 400; }\n#sgo-addon #sgo-population-feature { padding: 16px 20px; }\n#sgo-addon .sgo-feature-heading h3 { margin: 5px 0 0; font-size: 19px; color: var(--sgo-text); text-align: left; }\n#sgo-addon .sgo-pop-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }\n#sgo-addon #sgo-pop-fill-mode { width: auto; margin-top: 0; }\n#sgo-addon .sgo-pop-tools a { color: var(--sgo-accent); font-size: 11px; }\n#sgo-addon .sgo-pop-scroll { max-height: 48dvh; overflow: auto; scrollbar-width: thin; }\n#sgo-addon .sgo-pop-label { color: var(--sgo-muted); font-size: 11px; }\n#sgo-addon .sgo-pop-metrics { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; margin: 14px 0; padding: 14px 10px; background: #152136; border-radius: 10px; font-size: 11px; }\n#sgo-addon .sgo-pop-metrics dt { color: var(--sgo-muted); }\n#sgo-addon .sgo-pop-metrics dd { margin: 0; color: var(--sgo-text); text-align: right; font-variant-numeric: tabular-nums; }\n#sgo-addon .sgo-pop-fill { width: 100%; color: var(--sgo-accent); }\n#sgo-addon #sgo-pop-list { margin-top: 18px; }\n#sgo-addon .sgo-pop-row { width: 100%; display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 11px; text-align: left; }\n#sgo-addon .sgo-pop-row strong { color: var(--sgo-accent); white-space: nowrap; }\n#sgo-addon .sgo-error { color: #ffb1a3; }\n#sgo-addon #sgo-sectors-feature { padding: 16px 20px; }\n#sgo-addon #sgo-guardian-feature { padding: 0 0 6px; margin-bottom: 8px; border-bottom: 1px solid var(--sgo-line); }\n#sgo-addon .sgo-watch-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }\n#sgo-addon .sgo-war { padding: 14px 18px 18px; }\n#sgo-addon .sgo-war-tabs { display: flex; gap: 6px; margin: 14px 18px 0; padding: 5px; border: 1px solid #2c4056; border-radius: 12px; background: #0c1726; }\n#sgo-addon .sgo-war-tabs button { flex: 1; padding: 9px 8px; font-size: 11px; color: var(--sgo-muted); border-color: transparent; background: transparent; }\n#sgo-addon .sgo-war-tabs button[aria-selected=true] { color: #b0f4e3; border-color: #65dec355; background: #1d3c45; box-shadow: 0 2px 8px #0004; }\n#sgo-addon .sgo-war-intel { padding: 14px 18px 18px; }\n#sgo-addon .sgo-war-intel .sgo-feature-heading .sgo-hint { margin: 6px 0 12px; }\n#sgo-addon .sgo-war .sgo-watch-heading { align-items: center; margin-bottom: 10px; }\n#sgo-addon .sgo-war .sgo-watch-heading strong { display: block; margin-top: 4px; color: #f0f7ff; font-size: 18px; letter-spacing: -.3px; }\n#sgo-addon .sgo-intel-search { padding: 14px; margin: 0 0 12px; border: 1px solid #4a827f; border-radius: 12px; background: linear-gradient(135deg, #193641, #17263a); }\n#sgo-addon .sgo-intel-search label, #sgo-addon .sgo-intel-label { display: block; color: #b6c8df; font-size: 11px; }\n#sgo-addon .sgo-intel-search > label { color: #8ee6d3; font-size: 10px; font-weight: 700; letter-spacing: 1px; }\n#sgo-addon .sgo-intel-search > div { display: flex; gap: 7px; margin-top: 4px; }\n#sgo-addon .sgo-intel-search input { flex: 1; min-width: 0; background: #0e1c2c; }\n#sgo-addon .sgo-intel-search button, #sgo-addon .sgo-war-intel button { font-size: 11px; }\n#sgo-addon .sgo-intel-label { margin-top: 9px; }\n#sgo-addon .sgo-intel-status { margin: 10px 0 0; color: #c1d7e4; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }\n#sgo-addon .sgo-intel-status.sgo-error { color: #ffb1a3; }\n#sgo-addon .sgo-war-intel button.sgo-intel-send { width: 100%; margin-top: 8px; padding: 10px; background: #65dec3; color: #102a29; border-color: #65dec3; }\n#sgo-addon .sgo-war-intel button.sgo-intel-send:hover:not(:disabled) { background: #8aeed8; }\n#sgo-addon .sgo-intel-result { margin-top: 10px; padding: 12px 13px; border: 1px solid #68cda7; border-left-width: 4px; border-radius: 9px; background: #173c36; color: #c1ffdf; font-size: 13px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }\n#sgo-addon .sgo-intel-result[data-outcome=failure] { border-color: #ff8478; background: #49232c; color: #ffe0db; }\n#sgo-addon .sgo-war-intel .sgo-war-card p { overflow-wrap: anywhere; }\n#sgo-addon .sgo-intel-finding, #sgo-addon .sgo-intel-report { display: grid; gap: 3px; margin-top: 7px; padding: 9px 10px; border: 1px solid #334b60; border-radius: 8px; background: #0e1d2c; font-size: 11px; overflow-wrap: anywhere; }\n#sgo-addon .sgo-intel-finding strong { color: #a4ead8; }\n#sgo-addon .sgo-intel-finding-content { display: grid; gap: 3px; min-width: 0; align-content: center; }\n#sgo-addon .sgo-intel-planet-overview { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 14px; align-items: center; margin: 4px 0 12px; padding: 12px; border: 1px solid #477287; border-radius: 10px; background: linear-gradient(120deg, #102637, #12202f); overflow-wrap: anywhere; }\n#sgo-addon .sgo-intel-planet-image { display: block; width: 80px; height: 80px; flex: none; background: url(\"https://stargame-online.cz/img/_new_sprite/planety_spr.png\") no-repeat; background-size: 80px 3200px; }\n#sgo-addon .sgo-intel-planet-placeholder { display: grid; place-items: center; width: 80px; height: 80px; border: 1px dashed #476277; border-radius: 50%; color: #86a1b3; font-size: 28px; background: #0e1d2c; }\n#sgo-addon .sgo-intel-planet-details { display: grid; gap: 3px; min-width: 0; }\n#sgo-addon .sgo-intel-planet-caption { color: #86d8c6; font-size: 9px; font-weight: 700; letter-spacing: 1px; }\n#sgo-addon .sgo-intel-planet-details strong { color: #f0f7ff; font-size: 15px; }\n#sgo-addon .sgo-intel-planet-player { color: #b6c8df; font-size: 11px; }\n#sgo-addon .sgo-intel-planet-type { color: #a4ead8; font-size: 11px; font-weight: 600; }\n#sgo-addon .sgo-intel-planet-date { color: var(--sgo-muted); font-size: 10px; }\n#sgo-addon #sgo-intel-planet-attack { padding: 2px 0 10px; }\n#sgo-addon #sgo-intel-prepare-planet { width: 100%; margin-top: 9px; color: #ffe3b4; border-color: #b68b53; background: #4a3524; }\n#sgo-addon #sgo-intel-prepare-planet:hover:not(:disabled) { background: #65492e; }\n#sgo-addon .sgo-war-card-types { border-color: #735f84; box-shadow: inset 3px 0 #c6a5e8, 0 4px 12px #0002; }\n#sgo-addon #sgo-intel-types { max-height: 340px; overflow-y: auto; scrollbar-width: thin; }\n#sgo-addon .sgo-intel-type-row { display: flex; align-items: center; gap: 10px; margin-top: 7px; padding: 8px; border: 1px solid #344d61; border-radius: 9px; background: #0e1d2c; }\n#sgo-addon .sgo-intel-type-image { width: 40px; height: 40px; flex: 0 0 40px; background: url(\"https://stargame-online.cz/img/_new_sprite/planety_spr.png\") no-repeat; background-size: 40px 1600px; }\n#sgo-addon .sgo-intel-type-placeholder { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; border: 1px dashed #476277; border-radius: 50%; color: #86a1b3; }\n#sgo-addon .sgo-intel-type-details { display: grid; flex: 1; min-width: 0; gap: 1px; overflow-wrap: anywhere; font-size: 11px; }\n#sgo-addon .sgo-intel-type-details strong { color: #f0f7ff; }\n#sgo-addon .sgo-intel-type-details span { color: #a4ead8; }\n#sgo-addon .sgo-intel-type-details small, #sgo-addon .sgo-intel-type-unavailable { color: var(--sgo-muted); font-size: 10px; }\n#sgo-addon .sgo-intel-type-unavailable { max-width: 76px; text-align: right; }\n#sgo-addon .sgo-intel-type-row button { padding: 6px 8px; }\n#sgo-addon #sgo-intel-units p:not(.sgo-note) { margin-top: 7px; padding: 8px 10px; border-radius: 8px; background: #0e1d2c; color: #c8d8e9; }\n#sgo-addon .sgo-intel-finding span, #sgo-addon .sgo-intel-report small { color: var(--sgo-muted); font-size: 10px; }\n#sgo-addon #sgo-intel-reports { max-height: 32dvh; overflow: auto; scrollbar-width: thin; }\n#sgo-addon #sgo-intel-pending button { margin: 3px 4px 3px 0; }\n#sgo-addon .sgo-war > .sgo-note { margin: 0 0 8px; }\n#sgo-addon .sgo-war-status { margin: 0 0 12px; padding: 9px 11px; border-left: 3px solid #65dec3; border-radius: 6px; background: #152b36; color: #b6c8df; font-size: 11px; }\n#sgo-addon .sgo-war-status[data-state=error] { color: #ffa695; }\n#sgo-addon .sgo-war-card { min-width: 0; margin: 0 0 12px; padding: 14px; border: 1px solid #34475f; border-radius: 12px; background: linear-gradient(145deg, #1b2c42, #142236); box-shadow: 0 4px 12px #0002; }\n#sgo-addon .sgo-war-card > strong { display: block; margin-bottom: 9px; padding-bottom: 9px; border-bottom: 1px solid #3b5064; color: #f0f7ff; font-size: 13px; letter-spacing: .1px; }\n#sgo-addon .sgo-war-card-mission { border-color: #4a827f; box-shadow: inset 3px 0 #65dec3, 0 4px 12px #0002; }\n#sgo-addon .sgo-war-card-findings { border-color: #44677c; box-shadow: inset 3px 0 #74b8de, 0 4px 12px #0002; }\n#sgo-addon .sgo-war-card-attack { border-color: #79644b; box-shadow: inset 3px 0 #eac57c, 0 4px 12px #0002; }\n#sgo-addon .sgo-war-card p { margin: 4px 0; font-size: 11px; }\n#sgo-addon .sgo-war-defense-settings { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; margin: 6px 0; }\n#sgo-addon .sgo-war-defense-settings label { flex: 1; min-width: 70px; }\n#sgo-addon .sgo-war-defense-settings input { display: block; width: 100%; min-width: 0; margin-top: 3px; }\n#sgo-addon .sgo-war-defense-settings button { padding: 5px 7px; font-size: 10px; }\n#sgo-addon .sgo-war-repair-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }\n#sgo-addon #sgo-war-repair-all { padding: 8px 11px; background: #653721; border-color: #ffb56b; color: #ffe3b4; font-size: 11px; }\n#sgo-addon #sgo-war-repair-all:hover:not(:disabled) { background: #85492a; }\n#sgo-addon .sgo-war-repair-progress { margin: 8px 0; padding: 9px 10px; border: 1px solid #416776; border-radius: 8px; background: #102533; color: #c8d8e9; font-size: 11px; }\n#sgo-addon .sgo-war-repair-progress-heading { display: flex; align-items: center; gap: 7px; color: #b0f4e3; }\n#sgo-addon .sgo-war-repair-progress progress { display: block; width: 100%; height: 7px; margin: 7px 0; accent-color: #65dec3; }\n#sgo-addon .sgo-war-repair-progress progress[hidden] { display: none; }\n#sgo-addon #sgo-war-repair-count { margin-top: 5px; font-weight: 600; }\n#sgo-addon #sgo-war-repair-detail { margin-top: 4px; overflow-wrap: anywhere; }\n#sgo-addon .sgo-progress-detail { margin-top: 4px; overflow-wrap: anywhere; }\n#sgo-addon .sgo-war-repair-spinner { width: 12px; height: 12px; flex: 0 0 12px; border: 2px solid #65dec355; border-top-color: #65dec3; border-radius: 50%; animation: sgo-repair-spin .8s linear infinite; }\n#sgo-addon .sgo-war-repair-progress:not([data-state=\"running\"]) .sgo-war-repair-spinner { display: none; }\n#sgo-addon .sgo-war-repair-progress[data-state=\"error\"] { border-color: #b3655d; color: #ffa695; }\n@keyframes sgo-repair-spin { to { transform: rotate(360deg); } }\n@media (prefers-reduced-motion: reduce) { #sgo-addon .sgo-war-repair-spinner { animation: none; } }\n#sgo-addon .sgo-war-action { color: #ffcb82; font-size: 11px; }\n#sgo-addon .sgo-war-action button, #sgo-addon .sgo-war-table button { margin: 3px 0; padding: 5px 7px; font-size: 10px; }\n#sgo-addon .sgo-war-ok { color: #83e0b3; font-size: 11px; }\n#sgo-addon .sgo-war-warning { color: #ffcb82; }\n#sgo-addon #sgo-parks-feature { padding: 14px 18px 18px; }\n#sgo-addon #sgo-parks-feature .sgo-feature-heading .sgo-hint { margin: 4px 0 12px; }\n#sgo-addon .sgo-parks-overview { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; }\n#sgo-addon #sgo-parks-goal { padding: 3px 8px; border-radius: 6px; background: #65dec314; color: var(--sgo-accent); font-size: 11px; text-align: right; overflow-wrap: anywhere; }\n#sgo-addon .sgo-parks-toolbar { display: flex; gap: 6px; margin-bottom: 10px; }\n#sgo-addon .sgo-parks-toolbar button { padding: 6px 10px; font-size: 11px; }\n#sgo-addon #sgo-parks-stop { color: #ffb1a3; border-color: #ff9a8955; background: #ff9a8910; }\n#sgo-addon #sgo-parks-feature details { margin: 6px 0; }\n#sgo-addon #sgo-parks-feature summary { cursor: pointer; width: fit-content; }\n#sgo-addon #sgo-parks-feature details .sgo-hint { margin: 6px 0; }\n#sgo-addon .sgo-parks-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; font-size: 11px; }\n#sgo-addon .sgo-parks-tools input { display: block; width: 100px; margin-top: 4px; }\n#sgo-addon .sgo-parks-tools button { padding: 6px 8px; font-size: 11px; }\n#sgo-addon .sgo-build-settings { display: grid; gap: 7px; margin: 8px 0; max-width: 240px; }\n#sgo-addon .sgo-build-settings > div { display: grid; grid-template-columns: 1fr 100px; align-items: center; gap: 8px; }\n#sgo-addon .sgo-build-settings label { display: flex; align-items: center; gap: 6px; color: var(--sgo-text); }\n#sgo-addon .sgo-build-settings input[type=number] { width: 100%; padding: 5px 8px; }\n#sgo-addon #sgo-parks-status { margin: 10px 0; font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }\n#sgo-addon #sgo-parks-progress { display: block; width: 100%; height: 6px; margin: 0 0 10px; accent-color: var(--sgo-accent); }\n#sgo-addon #sgo-parks-feature[aria-busy=true] #sgo-parks-status { color: #eac57c; }\n#sgo-addon #sgo-parks-legacy { margin: 8px 0; padding: 8px 10px; background: #ffcb8210; border: 1px solid #ffcb8233; border-radius: 8px; color: #ffcb82; }\n#sgo-addon #sgo-parks-errors { color: #ffb1a3; overflow-wrap: anywhere; }\n#sgo-addon .sgo-parks-selection { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--sgo-line); padding: 10px 0; }\n#sgo-addon .sgo-parks-selection button { padding: 0; border: 0; border-radius: 2px; background: transparent; font-size: 10px; color: #b6c8df; }\n#sgo-addon .sgo-parks-selection button:hover:not(:disabled) { background: transparent; color: var(--sgo-accent); }\n#sgo-addon #sgo-parks-selected { margin-left: auto; font-size: 10px; color: var(--sgo-muted); white-space: nowrap; }\n#sgo-addon .sgo-parks-scroll { max-height: 38dvh; overflow: auto; scrollbar-width: thin; scrollbar-color: #3a4d67 transparent; }\n#sgo-addon .sgo-parks-scroll:focus-visible { outline: 2px solid var(--sgo-accent); outline-offset: 2px; }\n#sgo-addon #sgo-parks-list { display: grid; gap: 7px; padding: 1px; }\n#sgo-addon .sgo-parks-card { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 10px; background: #152136; border: 1px solid var(--sgo-line); border-radius: 10px; }\n#sgo-addon .sgo-parks-card[data-selected=true] { border-color: #65dec377; background: #172e3b; box-shadow: 2px 0 0 var(--sgo-accent) inset; }\n#sgo-addon .sgo-parks-info { min-width: 0; }\n#sgo-addon .sgo-parks-card-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; font-size: 11px; }\n#sgo-addon .sgo-parks-card-title strong { overflow-wrap: anywhere; }\n#sgo-addon .sgo-parks-happiness { color: #eac57c; font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }\n#sgo-addon .sgo-parks-metrics { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: baseline; margin-top: 4px; font-size: 10px; font-variant-numeric: tabular-nums; }\n#sgo-addon .sgo-parks-metrics span, #sgo-addon .sgo-parks-space { color: var(--sgo-muted); }\n#sgo-addon .sgo-parks-add { color: var(--sgo-accent); font-size: 12px; }\n#sgo-addon :is(.sgo-parks-demolish, .sgo-parks-space) { display: block; margin-top: 3px; font-size: 10px; }\n#sgo-addon .sgo-parks-demolish { color: #ffcb82; }\n#sgo-addon .sgo-parks-card button { padding: 6px 7px; background: transparent; font-size: 10px; }\n#sgo-addon .sgo-parks-checkout { margin-top: 12px; border-top: 1px solid var(--sgo-line); padding-top: 10px; }\n#sgo-addon #sgo-parks-totals { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: #b6c8df; }\n#sgo-addon #sgo-parks-budget { margin: 6px 0; font-size: 11px; }\n#sgo-addon #sgo-parks-budget.sgo-parks-affordable { color: var(--sgo-accent); }\n#sgo-addon #sgo-parks-budget-refresh { margin-bottom: 8px; padding: 4px 7px; font-size: 10px; }\n#sgo-addon #sgo-parks-build { width: 100%; background: var(--sgo-accent); border-color: var(--sgo-accent); color: #102a29; font-size: 12px; padding: 9px 12px; }\n#sgo-addon #sgo-parks-build:hover:not(:disabled) { background: #8aeed8; }\n#sgo-addon .sgo-parks-checkout small { display: block; margin-top: 6px; color: var(--sgo-muted); font-size: 10px; text-align: center; }\n@media (max-width: 380px) {\n  #sgo-addon .sgo-parks-card { grid-template-columns: 22px minmax(0, 1fr); }\n  #sgo-addon .sgo-parks-card button { grid-column: 2; justify-self: start; }\n}\n#sgo-addon .sgo-war-table-scroll { max-height: 220px; overflow: auto; margin-top: 6px; scrollbar-width: thin; }\n#sgo-addon .sgo-war-table { width: 100%; border-collapse: collapse; font-size: 10px; }\n#sgo-addon .sgo-war-table th, #sgo-addon .sgo-war-table td { padding: 4px 3px; border-bottom: 1px solid #28374e; text-align: left; vertical-align: middle; }\n#sgo-addon .sgo-war-table th { position: sticky; top: 0; background: #152136; color: var(--sgo-muted); }\n#sgo-addon .sgo-war-attacks-scroll { max-height: 180px; overflow: auto; scrollbar-width: thin; }\n#sgo-addon .sgo-war-attacks-scroll td { vertical-align: top; overflow-wrap: anywhere; }\n#sgo-addon .sgo-war-attacks-scroll td:first-child { min-width: 76px; }\n#sgo-addon .sgo-war-attacks-scroll:focus-visible { outline: 2px solid var(--sgo-accent); outline-offset: 2px; }\n#sgo-addon .sgo-war-rename { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; color: var(--sgo-muted); }\n#sgo-addon .sgo-war-rename button { padding: 4px 7px; font-size: 10px; }\n#sgo-addon .sgo-war button.sgo-war-rename-button { display: inline-block; margin: 4px 3px; padding: 5px 8px; background: #653721; border-color: #ffb56b; color: #ffe3b4; font-weight: 700; }\n#sgo-addon .sgo-war button.sgo-war-rename-button:hover:not(:disabled) { background: #85492a; }\n#sgo-addon .sgo-war-renamed { display: block; color: #83e0b3; font-size: 10px; overflow-wrap: anywhere; }\n#sgo-addon #sgo-rename-feature { padding: 16px 18px 18px; }\n#sgo-addon #sgo-rename-feature .sgo-feature-heading .sgo-hint { margin: 6px 0 14px; }\n#sgo-addon .sgo-rename-tools { display: flex; align-items: stretch; gap: 8px; }\n#sgo-addon .sgo-rename-tools input { flex: 1; min-width: 0; background: #0e1c2c; }\n#sgo-addon .sgo-rename-tools input::placeholder { color: #8d9fb9; opacity: 1; }\n#sgo-addon .sgo-rename-tools button { flex-shrink: 0; padding: 8px 12px; color: #c4d5e9; font-size: 11px; }\n#sgo-addon #sgo-rename-status { margin: 10px 0; padding: 8px 10px; border: 1px solid #65dec32b; border-radius: 8px; background: #65dec30a; color: #b7d9d4; line-height: 1.5; overflow-wrap: anywhere; }\n#sgo-addon #sgo-rename-status.sgo-error { border-color: #ff9a8944; background: #ff9a890d; color: #ffb1a3; }\n#sgo-addon .sgo-rename-list { display: grid; gap: 7px; max-height: 38dvh; overflow: auto; padding: 1px; scrollbar-width: thin; scrollbar-color: #3a4d67 transparent; }\n#sgo-addon .sgo-rename-list:focus-visible { outline: 2px solid var(--sgo-accent); outline-offset: 2px; }\n#sgo-addon .sgo-rename-list > .sgo-hint { margin: 0; padding: 18px 12px; border: 1px dashed #364860; border-radius: 10px; text-align: center; }\n#sgo-addon .sgo-rename-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 10px 11px; border: 1px solid var(--sgo-line); border-radius: 10px; background: #152136; }\n#sgo-addon .sgo-rename-row > div { min-width: 0; overflow-wrap: anywhere; }\n#sgo-addon .sgo-rename-row strong, #sgo-addon .sgo-rename-row span { display: block; }\n#sgo-addon .sgo-rename-row strong { color: var(--sgo-text); font-size: 12px; line-height: 1.4; }\n#sgo-addon .sgo-rename-row span { margin-top: 3px; color: var(--sgo-muted); font-size: 11px; line-height: 1.4; }\n#sgo-addon .sgo-rename-row button { flex-shrink: 0; padding: 6px 9px; border-color: #65dec355; background: #65dec311; color: var(--sgo-accent); font-size: 11px; }\n#sgo-addon .sgo-rename-row button:hover:not(:disabled) { border-color: #65dec3; background: #65dec325; }\n#sgo-addon .sgo-war-attack-planet { display: block; width: 100%; margin-top: 4px; font-size: 10px; }\n#sgo-addon .sgo-war-spy-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 6px; padding: 5px 0; border-top: 1px solid #28374e; font-size: 10px; overflow-wrap: anywhere; }\n#sgo-addon .sgo-war-spy-row time { color: var(--sgo-muted); }\n#sgo-addon .sgo-war-spy-row b { color: #ffcb82; font-size: 9px; }\n#sgo-addon #sgo-guardian-refresh { padding: 5px 9px; font-size: 11px; }\n#sgo-addon .sgo-watch-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; color: var(--sgo-text); text-decoration: none; font-size: 11px; line-height: 1.35; border-bottom: 1px solid #28374e66; min-width: 0; }\n#sgo-addon .sgo-watch-row::before { content: \"\"; width: 7px; height: 7px; border-radius: 50%; background: #f1b363; flex-shrink: 0; }\n#sgo-addon .sgo-watch-row strong { width: 84px; flex-shrink: 0; white-space: nowrap; }\n#sgo-addon .sgo-watch-row .sgo-watch-detail,\n#sgo-addon .sgo-watch-row > span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #f1b363; }\n#sgo-addon .sgo-watch-row[data-status=ok] :is(.sgo-watch-detail, > span) { color: #80dc9c; }\n#sgo-addon .sgo-watch-row[data-status=action] :is(.sgo-watch-detail, > span) { color: #ff8e83; }\n#sgo-addon .sgo-watch-row[data-status=ok]::before { background: #80dc9c; }\n#sgo-addon .sgo-watch-row[data-status=action]::before { background: #ff8e83; }\n#sgo-addon .sgo-watch-row[data-key=nn] { flex-wrap: wrap; }\n#sgo-addon .sgo-watch-row[data-key=nn] strong { width: auto; }\n#sgo-addon .sgo-watch-row[data-key=nn] .sgo-watch-detail { white-space: normal; overflow: visible; text-overflow: clip; flex-basis: 130px; }\n\n\n\n#sgo-addon .sgo-casino-actions,\n#sgo-addon .sgo-nn-actions { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; font-size: 11px; white-space: nowrap; }\n#sgo-addon :is(.sgo-casino-actions, .sgo-nn-actions)[hidden] { display: none !important; }\n#sgo-addon #sgo-casino-bet { padding: 2px 7px; font-size: 11px; border-color: #65dec366; color: var(--sgo-accent); white-space: nowrap; }\n#sgo-addon .sgo-casino-random { display: inline-flex; align-items: center; gap: 4px; color: var(--sgo-muted); font-size: 10px; cursor: pointer; white-space: nowrap; }\n#sgo-addon #sgo-guardian-feature .sgo-casino-random input { display: inline-block; width: auto; margin: 0; }\n\n\n#sgo-addon #sgo-nn-start { padding: 2px 7px; font-size: 11px; border-color: #ff8e8388; color: #ffb1a3; white-space: nowrap; }\n#sgo-addon #sgo-nn-stop { padding: 2px 7px; font-size: 11px; white-space: nowrap; }\n#sgo-addon #sgo-nn-stop:not(:disabled) { border-color: #ff8e8388; color: #ffb1a3; background: #ff9a8918; }\n#sgo-addon .sgo-nn-settings { margin: 8px 0; border: 1px solid #3b5064; border-radius: 10px; background: #112233; font-size: 11px; }\n#sgo-addon .sgo-nn-settings summary { padding: 10px 12px; cursor: pointer; color: #a4ead8; font-weight: 700; }\n#sgo-addon .sgo-nn-settings[open] summary { border-bottom: 1px solid #334b60; }\n#sgo-addon .sgo-nn-content { display: grid; gap: 8px; padding: 10px; }\n#sgo-addon .sgo-nn-card { min-width: 0; padding: 10px; border: 1px solid #334b60; border-radius: 9px; background: #0e1d2c; }\n#sgo-addon .sgo-nn-card h4 { margin: 0 0 6px; color: #e6edf7; font-size: 12px; line-height: 1.3; }\n#sgo-addon .sgo-nn-overview { border-left: 3px solid #65dec3; }\n#sgo-addon .sgo-nn-overview p { margin: 4px 0; color: #c8d8e9; overflow-wrap: anywhere; }\n#sgo-addon .sgo-nn-help { margin: 4px 0 8px; color: var(--sgo-muted); font-size: 10px; line-height: 1.45; }\n#sgo-addon .sgo-nn-settings label { display: grid; gap: 4px; min-width: 0; color: #b7c8d9; }\n#sgo-addon .sgo-nn-source { margin-top: 9px; }\n#sgo-addon .sgo-nn-settings select { width: 100%; min-width: 0; font-size: 11px; }\n#sgo-addon .sgo-nn-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }\n#sgo-addon #sgo-guardian-feature .sgo-nn-settings input:not([type=checkbox]) { width: 100%; min-width: 0; margin: 0; font-size: 11px; }\n#sgo-addon .sgo-nn-settings label.sgo-nn-day { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; cursor: pointer; }\n#sgo-addon #sgo-guardian-feature .sgo-nn-day input { width: auto; margin: 0; }\n#sgo-addon .sgo-nn-add-fields .sgo-nn-day { align-self: center; }\n#sgo-addon .sgo-nn-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }\n#sgo-addon .sgo-nn-settings button { padding: 6px 9px; font-size: 11px; }\n#sgo-addon #sgo-nn-add { border-color: #65dec355; color: #a4ead8; }\n#sgo-addon .sgo-nn-feedback:not(:empty) { margin: 8px 0 0; color: #a4ead8; line-height: 1.4; }\n#sgo-addon .sgo-nn-feedback[data-error=\"true\"] { color: #ffb1a3; }\n#sgo-addon .sgo-nn-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; padding: 8px; border: 1px solid #334b60; border-radius: 7px; background: #142638; }\n#sgo-addon .sgo-nn-entry strong { flex-basis: 100%; color: #e6edf7; }\n#sgo-addon #sgo-guardian-feature .sgo-nn-entry input { flex: 1 1 105px; width: auto; }\n#sgo-addon .sgo-watch-settings { font-size: 11px; color: var(--sgo-muted); }\n#sgo-addon :is(.sgo-watch-row, .sgo-watch-settings summary):focus-visible { outline: 2px solid var(--sgo-accent); outline-offset: 3px; }\n#sgo-addon #sgo-guardian-status { margin: 3px 0; font-size: 10px; }\n#sgo-addon #sgo-guardian-feature input { display: block; width: 100%; min-width: 0; margin: 5px 0 10px; }\n#sgo-addon #sgo-ranking { border-top: 1px solid var(--sgo-line); margin-top: 8px; padding-top: 6px; }\n#sgo-addon .sgo-ranking-heading { color: var(--sgo-muted); font-size: 11px; font-weight: 600; text-decoration: none; }\n#sgo-addon .sgo-ranking-row, #sgo-addon .sgo-ranking-columns { display: grid; grid-template-columns: minmax(0, 1.9fr) .5fr 1fr 1fr 1.15fr .4fr; gap: 4px; align-items: center; font-size: 10px; }\n#sgo-addon .sgo-ranking-columns { color: var(--sgo-muted); font-size: 9px; margin-top: 3px; }\n#sgo-addon .sgo-ranking-row { padding: 3px 0; border-bottom: 1px solid #28374e66; color: var(--sgo-text); text-decoration: none; min-height: 29px; }\n#sgo-addon .sgo-ranking-row > span, #sgo-addon .sgo-ranking-columns > span:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }\n#sgo-addon .sgo-ranking-player { min-width: 0; line-height: 1.25; }\n#sgo-addon .sgo-ranking-player strong, #sgo-addon .sgo-ranking-player span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#sgo-addon .sgo-ranking-player span { color: var(--sgo-muted); font-size: 9px; }\n#sgo-addon #sgo-ranking > .sgo-note { margin: 3px 0 0; font-size: 9px; }\n#sgo-addon .sgo-footer { padding: 5px 12px; font-size: 10px; line-height: 1.3; }\n#sgo-addon :is(.sgo-ranking-heading,.sgo-ranking-row):focus-visible { outline: 2px solid var(--sgo-accent); outline-offset: 3px; }\n#sgo-addon .sgo-sector-scroll { max-height: 48dvh; overflow: auto; scrollbar-width: thin; }\n#sgo-addon .sgo-sector-actions { display: flex; gap: 8px; margin: 10px 0; }\n#sgo-addon #sgo-sectors-prefill { border-color: #65dec366; color: var(--sgo-accent); }\n#sgo-addon .sgo-sector-summary { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--sgo-line); color: var(--sgo-muted); font-size: 12px; }\n#sgo-addon .sgo-sector-summary strong { background: #65dec314; border-radius: 20px; padding: 3px 10px; color: var(--sgo-accent); font-size: 11px; }\n#sgo-addon .sgo-sector-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 1fr) 44px; align-items: center; gap: 8px; padding: 7px 10px; margin: 0; min-height: 43px; border-bottom: 1px solid var(--sgo-line); background: #152136; }\n#sgo-addon .sgo-sector-card:nth-child(even) { background: #121e30; }\n#sgo-addon .sgo-sector-card:first-child { box-shadow: 2px 0 0 #eac57c inset; }\n#sgo-addon .sgo-sector-heading { min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; }\n#sgo-addon .sgo-sector-heading strong { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }\n#sgo-addon .sgo-sector-card small { color: var(--sgo-muted); font-size: 9px; }\n#sgo-addon .sgo-sector-margin { text-align: right; }\n#sgo-addon .sgo-sector-margin b { display: inline-block; color: var(--sgo-accent); background: #65dec310; border-radius: 5px; padding: 2px 5px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }\n#sgo-addon .sgo-sector-card:first-child .sgo-sector-margin b { color: #eac57c; }\n#sgo-addon .sgo-sector-nearby { border-top: 1px solid #53647d; margin-top: 14px; padding-top: 10px; }\n#sgo-addon .sgo-sector-nearby h4 { margin: 0 0 8px; color: var(--sgo-muted); font: inherit; font-size: 11px; font-weight: 600; }\n#sgo-addon .sgo-sector-nearby .sgo-sector-card:first-child { box-shadow: none; }\n#sgo-addon .sgo-sector-nearby .sgo-sector-margin b { color: #eac57c; background: #eac57c10; }\n#sgo-addon .sgo-sector-comparison { min-width: 0; display: flex; flex-direction: column; font-size: 10px; line-height: 1.3; color: var(--sgo-muted); }\n#sgo-addon .sgo-sector-comparison strong { color: #b7e9dd; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }\n#sgo-addon .sgo-sector-comparison span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#sgo-addon .sgo-sector-links { display: flex; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--sgo-line); }\n#sgo-addon .sgo-sector-links a { color: var(--sgo-muted); font-size: 10px; text-decoration: none; }\n#sgo-addon .sgo-sector-links a:hover { color: var(--sgo-accent); text-decoration: underline; }\n#sgo-addon[data-mobile=true] {\n  left: var(--sgo-mobile-left); top: var(--sgo-mobile-top); right: auto;\n  width: var(--sgo-mobile-width); height: var(--sgo-mobile-height); max-height: none;\n  transform: scale(var(--sgo-mobile-scale)); transform-origin: top left;\n  border-radius: 0; font-size: 14px;\n}\n#sgo-addon[data-mobile=true]:not(.sgo-mobile-open) {\n  pointer-events: none; background: none; border: 0; box-shadow: none;\n}\n#sgo-addon[data-mobile=true]:not(.sgo-mobile-open) > :not(#sgo-launcher) { display: none !important; }\n#sgo-addon[data-mobile=true]:not(.sgo-mobile-open) #sgo-launcher {\n  display: block; position: absolute; right: max(12px, env(safe-area-inset-right));\n  bottom: max(12px, env(safe-area-inset-bottom)); width: 52px; height: 52px;\n  padding: 0; border-radius: 50%; pointer-events: auto; color: var(--sgo-accent);\n  background: #142a38; border: 1px solid #65dec388; box-shadow: 0 3px 14px #0008;\n}\n#sgo-addon[data-mobile=true][data-state=running] #sgo-launcher::after,\n#sgo-addon[data-mobile=true][data-state=waiting] #sgo-launcher::after,\n#sgo-addon[data-mobile=true][data-state=error] #sgo-launcher::after {\n  content: \"\"; position: absolute; top: 1px; right: 1px; width: 10px; height: 10px;\n  border-radius: 50%; background: var(--sgo-accent); border: 2px solid #142a38;\n}\n#sgo-addon[data-mobile=true][data-state=error] #sgo-launcher::after { background: #ffa695; }\n#sgo-addon[data-mobile=true] header {\n  padding: 0;\n}\n#sgo-addon[data-mobile=true] #sgo-collapse { min-height: 44px; padding: max(10px, env(safe-area-inset-top)) 12px 10px; flex-shrink: 0; }\n#sgo-addon[data-mobile=true] #sgo-collapse-icon { font-size: 26px; }\n#sgo-addon[data-mobile=true] .sgo-body { flex: 1; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }\n#sgo-addon[data-mobile=true] :is(button,input,select) { min-height: 44px; touch-action: manipulation; }\n#sgo-addon[data-mobile=true] :is(input,select) { font-size: 16px; }\n#sgo-addon[data-mobile=true] input[type=checkbox] { width: 22px; height: 22px; min-height: 22px; }\n#sgo-addon[data-mobile=true] .sgo-quantity { grid-template-columns: minmax(0, 1fr); }\n#sgo-addon[data-mobile=true] :is(.sgo-pop-scroll,.sgo-sector-scroll) { max-height: none; overflow: visible; }\n#sgo-addon[data-mobile=true] .sgo-view { height: auto; min-height: 140px; overflow: visible; }\n#sgo-addon[data-mobile=true] #sgo-activity-view { height: 55dvh; min-height: 180px; }\n#sgo-addon[data-mobile=true] :is(#sgo-population-feature,#sgo-sectors-feature) { padding: 12px; }\n#sgo-addon[data-mobile=true] .sgo-sector-card { min-height: 44px; }\n#sgo-addon[data-mobile=true] .sgo-watch-row { min-height: 44px; }\n#sgo-addon[data-mobile=true] .sgo-ranking-row { min-height: 44px; }\n@media (prefers-reduced-motion: reduce) {\n  #sgo-addon button { transition: none; }\n}\ntr.sgo-prefilled-planet > td {\n  background: #193e43 !important;\n  border-top: 2px solid #65dec3 !important;\n  border-bottom: 2px solid #65dec3 !important;\n}\ntr.sgo-prefilled-planet > td:first-child { border-left: 3px solid #65dec3 !important; }\ntr.sgo-prefilled-planet > td:last-child { border-right: 3px solid #65dec3 !important; }\ntr.sgo-prefilled-planet > td a { color: #b7ffea !important; font-weight: bold; }\n#sgo-nn-alert.sgo-nn-alert-overlay {\n  position: fixed; inset: 0; z-index: 2147483647;\n  display: flex; align-items: center; justify-content: center;\n  background: rgba(15, 5, 5, 0.72); cursor: pointer;\n  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;\n}\n#sgo-nn-alert .sgo-nn-alert-box {\n  width: min(440px, 88vw); min-height: 260px; padding: 28px 24px;\n  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;\n  background: linear-gradient(145deg, #c91c1c, #7d0c0c);\n  border: 4px solid #ff9d92; border-radius: 18px;\n  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85), 0 0 40px rgba(255, 70, 55, 0.6);\n  color: #fff; text-align: center; user-select: none;\n}\n#sgo-nn-alert .sgo-nn-alert-box strong { font-size: clamp(32px, 6vw, 48px); font-weight: 800; letter-spacing: 0.04em; }\n#sgo-nn-alert .sgo-nn-alert-box span { font-size: 16px; color: #ffe2de; }\n#sgo-nn-alert .sgo-nn-alert-box small { font-size: 12px; color: #ffbbb3; opacity: 0.9; }");
 (function (root) {
   "use strict";
   function createStorage(env) {
@@ -192,7 +192,32 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     return null;
   }
 
-  const api = { TARGET, clean, normalize, integer, counters, pageText, cooldown, exhausted, pacingDelay, response, attackPage, readRefugeeTargets, quantities, nextAttack };
+  function progressMarkup(id) {
+    return `<div id="${id}" class="sgo-war-repair-progress" hidden>
+      <div class="sgo-war-repair-progress-heading"><span class="sgo-war-repair-spinner" aria-hidden="true"></span>
+      <strong id="${id}-phase"></strong></div>
+      <progress id="${id}-bar" max="1" value="0" aria-label="Priebeh aktuálnej fázy"></progress>
+      <div id="${id}-detail" class="sgo-progress-detail" role="status" aria-live="polite"></div></div>`;
+  }
+
+  function showProgress(container, id, { phase, completed, total, detail = "", state = "running" }) {
+    const panel = container.querySelector(`#${id}`);
+    const bar = container.querySelector(`#${id}-bar`);
+    panel.hidden = false;
+    panel.dataset.state = state;
+    container.querySelector(`#${id}-phase`).textContent =
+      Number.isFinite(total) ? `${phase} · ${completed}/${total}` : phase;
+    bar.hidden = !Number.isFinite(total) && state !== "running";
+    if (Number.isFinite(total)) {
+      bar.max = total || 1;
+      bar.value = completed;
+    } else {
+      bar.removeAttribute("value");
+    }
+    container.querySelector(`#${id}-detail`).textContent = detail;
+  }
+
+  const api = { TARGET, clean, normalize, integer, counters, pageText, cooldown, exhausted, pacingDelay, response, attackPage, readRefugeeTargets, quantities, nextAttack, progressMarkup, showProgress };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SGO = api;
 })(globalThis);
@@ -291,7 +316,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     if (!Object.keys(result).length) throw new Error("Nenašiel som zoznam planét v Obchod > Nezaměstnaní.");
     return result;
   }
-  async function loadTradePages(url, getDocument) {
+  async function loadTradePages(url, getDocument, onPage = () => {}) {
     const pages = [];
     const visited = new Set();
     let next = url;
@@ -301,6 +326,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       const doc = await getDocument(next);
       readTrade(doc);
       pages.push(doc);
+      onPage(pages.length);
       const link = [...doc.querySelectorAll("a[href]")].find(anchor => C.clean(anchor.textContent) === ">>");
       if (!link) break;
       const candidate = new URL(link.getAttribute("href"), next);
@@ -457,6 +483,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       </select>
       <a href="game.php?page=planety">Stavění</a><a href="game.php?page=obchod">Nezaměstnaní</a></div>
       <p id="sgo-pop-status" class="sgo-hint" role="status">Načítaj aktuálne stavby, denné prírastky a voľnú kapacitu obyvateľov.</p>
+      ${C.progressMarkup("sgo-pop-progress")}
       <div class="sgo-pop-scroll"><label class="sgo-pop-label" for="sgo-pop-planet">Planéta</label><select id="sgo-pop-planet" disabled></select>
       <div id="sgo-pop-report"></div><div id="sgo-pop-list"></div></div>`;
     const $ = selector => container.querySelector(selector);
@@ -556,6 +583,9 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     }
     $("#sgo-pop-planet").addEventListener("change", () => { selected = $("#sgo-pop-planet").value; nativeSelection = false; showReport(); refresh(); });
     async function load() {
+      const progress = (phase, completed, total, detail, state = "running") => {
+        if (!fillingWorkers) C.showProgress(container, "sgo-pop-progress", { phase, completed, total, detail, state });
+      };
       try {
         if (!canEdit()) throw new Error("Najprv zastav sériu útokov a počkaj na dokončenie načítania.");
         loading = true;
@@ -566,9 +596,13 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         $("#sgo-pop-list").replaceChildren();
         reports = [];
         message("Načítavam Stavění, Druhy planét a Nezaměstnané. Nič neodosielam.");
+        progress("Prepočet planét", 0, 3, "Načítavam stavby.");
         const buildingDoc = await getDocument(new URL("game.php?page=planety", location.href).href);
+        progress("Prepočet planét", 1, 3, "Načítavam druhy planét.");
         const typesDoc = await getDocument(new URL("game.php?page=planety&s=typy", location.href).href);
-        const tradePages = await loadTradePages(new URL("game.php?page=obchod", location.href).href, getDocument);
+        progress("Prepočet planét", 2, 3, "Načítavam nezamestnaných.");
+        const tradePages = await loadTradePages(new URL("game.php?page=obchod", location.href).href, getDocument,
+          count => progress("Načítanie nezamestnaných", count, null, `Prejdených stránok: ${count}.`));
         const allReports = snapshot(buildingDoc, typesDoc, tradePages);
         latestOffers = readOffers(tradePages[0]);
         rankedReports = [...allReports].sort((a, b) =>
@@ -604,8 +638,9 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         message(reports.length
           ? `Prepočítaných ${allReports.length} planét · zostáva ${reports.length} na dostavanie. Poradie podľa narodených pri ideálnom zaľudnení, najviac navrchu. Hotové planéty sú skryté. ${new Date().toLocaleTimeString("sk-SK")}`
           : "Všetky planéty majú cieľový počet výroben alebo viac. Nie je čo dostavať.");
+        progress("Prepočet planét", 3, 3, `Prepočítaných planét: ${allReports.length}.`, "done");
         return true;
-      } catch (error) { message(error.message, true); log(`Zaľudnenie: ${error.message}`, "error"); return false; }
+      } catch (error) { progress("Prepočet prerušený", 0, null, error.message, "error"); message(error.message, true); log(`Zaľudnenie: ${error.message}`, "error"); return false; }
       finally {
         loading = false;
         $("#sgo-pop-load").disabled = fillingWorkers;
@@ -614,10 +649,14 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     }
     async function fillUnemployedFromOP() {
       if (fillingWorkers || loading) return;
+      let count = 0, totalMoved = 0;
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-pop-progress",
+        { phase: "Dopĺňanie nezamestnaných", completed: count, total: null, detail, state });
       try {
         if (!canEdit()) throw new Error("Najprv zastav sériu útokov a počkaj na dokončenie načítania.");
         if (!rankedReports.length && !await refresh()) return;
         fillingWorkers = true;
+        progress("Načítavam ponuky.");
         $("#sgo-pop-load").disabled = true;
         $("#sgo-pop-fill-workers").disabled = true;
         const mode = currentMode();
@@ -627,14 +666,12 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         let step = nextOfferTransfer(offers, rankedReports, mode);
         if (!step) {
           message("Na obchodnej planéte nie sú žiadni nezamestnaní pre zvolený režim.");
+          progress("Žiadne dostupné presuny.", "done");
           return;
         }
-        let count = 0;
-        let totalMoved = 0;
         while (step) {
           if (!canEdit()) throw new Error("Operácia bola prerušená inou akciou.");
-          count++;
-          totalMoved += step.transferred;
+          progress(`Presúvam na ${step.planetName} · dokončených presunov: ${count}.`);
           message(`Presúvam nezamestnaných na ${step.planetName} (~${fmt(step.transferred)} ľudí, zostáva na OP: ${fmt(step.available)})…`);
           log(`Zaľudnenie (${mode === "capacity" ? "do maxima" : "ideál"}): presúvam nezamestnaných z OP (ponuka #${step.offerId}) na ${step.planetName} (~${fmt(step.transferred)} ľudí).`);
           tradeDoc = await postTrade(tradeUrl, {
@@ -642,6 +679,9 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
             planeta: step.optionValue,
             presun: "Přesunout"
           });
+          count++;
+          totalMoved += step.transferred;
+          progress(`Dokončených presunov: ${count} · približne ${fmt(totalMoved)} ľudí.`);
           offers = readOffers(tradeDoc);
           latestOffers = offers;
           step = nextOfferTransfer(offers, rankedReports, mode);
@@ -650,11 +690,14 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
             if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs));
           }
         }
-        await refresh();
+        progress(`Presuny dokončené: ${count}. Obnovujem údaje.`);
+        if (!await refresh()) throw new Error("Presuny prebehli, ale následný prepočet sa nepodaril.");
         const doneMsg = `Doplnení nezamestnaní na ${count} planét (~${fmt(totalMoved)} ľudí).`;
         message(doneMsg);
         log(`Zaľudnenie: ${doneMsg}`);
+        progress(doneMsg, "done");
       } catch (error) {
+        progress(error.message, "error");
         message(error.message, true);
         log(`Zaľudnenie: ${error.message}`, "error");
       } finally {
@@ -791,6 +834,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       <details class="sgo-watch-settings sgo-parks-help"><summary>Ako to funguje?</summary>
       <p class="sgo-hint">Stačí, aby aspoň jedna zapnutá stavba bola pod cieľom (OR). Dopĺňajú sa iba chýbajúce stavby, existujúce nad cieľom sa nerušia. Predvyplnenie potvrdíš v hre. Hromadná stavba sa odošle priamo; miesto sa podľa potreby uvoľní výrobnami. Zastavenie nevráti odoslanú stavbu.</p></details>
       <p id="sgo-parks-status" class="sgo-hint" role="status">Načítanie je ručné.</p>
+      ${C.progressMarkup("sgo-parks-operation")}
       <div class="sgo-parks-selection"><button type="button" id="sgo-parks-all">Označiť všetko</button><button type="button" id="sgo-parks-none">Zrušiť výber</button><span id="sgo-parks-selected">Vybrané 0</span></div>
       <div class="sgo-parks-scroll" tabindex="0" role="region" aria-label="Dostavby planét"><div id="sgo-parks-list" role="list"></div><p id="sgo-parks-empty" class="sgo-hint">Načítaj planéty tlačidlom Obnoviť údaje.</p></div>
       <div class="sgo-parks-checkout"><p id="sgo-parks-totals">Označ planéty, ktoré chceš upraviť.</p><p id="sgo-parks-budget" class="sgo-hint" role="status"></p>
@@ -929,17 +973,21 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       await draftsReady;
       if (working) return;
       working = true; stopped = false; controls(); message("Načítavam planéty a aktuálne stavby…");
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-parks-operation",
+        { phase: "Načítanie dostavieb", completed: 0, total: null, detail, state });
+      progress("Načítavam stavby.");
       try {
         if (!await ready) throw new Error("Nastavenia sa nepodarilo načítať; obnov stránku.");
         if (!canEdit()) throw new Error("Najprv dokonči prebiehajúcu operáciu.");
         const doc = await buildings();
-        if (stopped) { message("Načítanie zastavené; predchádzajúci prepočet zostal zachovaný."); return; }
+        if (stopped) { progress("Načítanie zastavené.", "stopped"); message("Načítanie zastavené; predchádzajúci prepočet zostal zachovaný."); return; }
         const next = readPlanets(doc), pendingResolved = await reconcilePending(next);
         updateBudget(doc); planets = next; updatedAt = Date.now(); selected.clear(); prefilled.clear();
         await persist();
         if (pendingResolved) message(`Načítaných ${planets.length} planét. Filtrujem podľa nastavení.`);
         log(`Dostavby: načítaných ${planets.length} planét.`);
-      } catch (error) { message(error.message, true); log(`Dostavby: ${error.message}`, "error"); }
+        progress(`Načítaných planét: ${planets.length}.`, "done");
+      } catch (error) { progress(error.message, "error"); message(error.message, true); log(`Dostavby: ${error.message}`, "error"); }
       finally { working = false; controls(); render(); }
     }
     async function buildSelected() {
@@ -949,11 +997,16 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       if (!queue.length) return;
       working = true; stopped = false; controls(); render();
       let completed = 0;
+      let processed = 0;
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-parks-operation",
+        { phase: "Dostavby planét", completed: processed, total: queue.length, detail, state });
+      progress("Pripravujem stavbu.");
       try {
         if (!await ready) throw new Error("Nastavenia sa nepodarilo načítať; obnov stránku.");
         await withLock(async () => {
           for (const queued of queue) {
             if (stopped) break;
+            progress(`Overujem ${queued.name} · postavených ${completed}.`);
             if (!canEdit()) throw new Error("Najprv dokonči prebiehajúcu operáciu.");
             message(`Overujem ${queued.name} (${completed + 1}/${queue.length})…`);
             const doc = await buildings(), current = readPlanets(doc); updateBudget(doc);
@@ -962,7 +1015,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
             if (!planet) throw new Error(`${queued.name}: planéta už nemá pôvodný názov alebo ju nevlastníš.`);
             const report = calculate(planet, config);
             if (!report.matches) {
-              planets = planets.map(p => p.id === planet.id ? planet : p); selected.delete(planet.id); updatedAt = Date.now(); await persist(); render(); continue;
+              planets = planets.map(p => p.id === planet.id ? planet : p); selected.delete(planet.id); updatedAt = Date.now(); await persist(); render(); processed++; progress(`${planet.name}: stavba už nie je potrebná.`); continue;
             }
             const plan = fill(doc, report);
             const form = [...doc.forms].find(item => item.querySelector('[name="parku"]') && item.querySelector('[name="postavit"]'));
@@ -989,7 +1042,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
             }
             await storage.set(PENDING, null);
             planets = planets.map(p => p.id === actual.id ? actual : p); selected.delete(actual.id); updatedAt = Date.now(); await persist();
-            completed++; log(`Dostavby ${planet.name}: stavba overená.`); render();
+            completed++; processed++; progress(`${planet.name}: stavba overená · postavených ${completed}.`); log(`Dostavby ${planet.name}: stavba overená.`); render();
             if (!stopped && queued !== queue[queue.length - 1]) {
               const pause = delayFn(); message(`Hotovo ${completed}/${queue.length} · pauza ${(pause / 1000).toFixed(1)} s.`);
               log(`Dostavby: pauza ${(pause / 1000).toFixed(1)} s.`); await sleep(pause);
@@ -997,7 +1050,8 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           }
         });
         message(`${stopped ? "Zastavené" : "Dokončené"} · overených stavieb ${completed}/${queue.length}.`);
-      } catch (error) { message(error.message, true); log(`Dostavby: ${error.message}`, "error"); }
+        progress(`Overených stavieb: ${completed}.`, stopped ? "stopped" : "done");
+      } catch (error) { progress(error.message, "error"); message(error.message, true); log(`Dostavby: ${error.message}`, "error"); }
       finally { working = false; controls(); render(); }
     }
     const ready = (async () => {
@@ -1215,6 +1269,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       <div class="sgo-sector-actions"><button type="button" id="sgo-sectors-load">Obnoviť</button><button type="button" id="sgo-sectors-prefill" disabled>Predplniť fórum</button></div>
       <div id="sgo-sector-summary" class="sgo-sector-summary" hidden></div>
       <p id="sgo-sectors-status" class="sgo-hint" role="status">Načítaj aktuálny prehľad.</p>
+      ${C.progressMarkup("sgo-sectors-progress")}
       <div class="sgo-sector-scroll"><div id="sgo-sectors-list"></div>
       <section id="sgo-sectors-nearby" class="sgo-sector-nearby" hidden>
         <h4>Najbližšie k vedeniu</h4>
@@ -1237,8 +1292,13 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       $("#sgo-sectors-nearby").hidden = true;
       $("#sgo-sectors-nearby-list").replaceChildren();
       message("Načítavam tvoju rasu a počty planét v sektoroch...");
+      const progress = (completed, detail, state = "running") => C.showProgress(container, "sgo-sectors-progress",
+        { phase: "Načítanie sektorov", completed, total: 2, detail, state });
+      let completed = 0;
+      progress(completed, "Načítavam mapu.");
       try {
         const map = await getDocument(new URL("game.php?page=vesmir&jak=map", location.href).href);
+        completed = 1; progress(completed, "Načítavam sektory.");
         const doc = await getDocument(new URL("game.php?page=vesmir&jak=sektory", location.href).href);
         const race = readRace(map);
         const sectors = readSectors(doc);
@@ -1277,8 +1337,9 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         $("#sgo-sectors-prefill").disabled = false;
         log(`Sektory ${race}: ${rows.map(r => `${r.name} ${r.own}:${r.rivalCount} (+${r.difference})`).join(", ") || "žiadne vedenie"}. Stav ${time}.`);
         if (nearby.length) log(`Najbližšie k vedeniu: ${nearby.map(r => `${r.name} ${r.own}:${r.rivalCount} (${r.difference})`).join(", ")}.`);
+        completed = 2; progress(completed, `Načítaných sektorov: ${sectors.length}.`, "done");
         return true;
-      } catch (error) { message(error.message, true); log(`Sektory: ${error.message}`, "error"); return false; }
+      } catch (error) { progress(completed, error.message, "error"); message(error.message, true); log(`Sektory: ${error.message}`, "error"); return false; }
       finally { $("#sgo-sectors-load").disabled = false; }
     }
     function refresh() {
@@ -1805,6 +1866,8 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         <button type="button" id="sgo-nn-stop" disabled>Stop</button>
       </div>
       <p class="sgo-note" id="sgo-guardian-status" role="status">Iba ručná kontrola · bez herných akcií.</p>
+      ${C.progressMarkup("sgo-guardian-progress")}
+      ${C.progressMarkup("sgo-nn-progress")}
       <details class="sgo-nn-settings"><summary>Evidencia NN</summary>
         <div class="sgo-nn-content">
           <section class="sgo-nn-card sgo-nn-overview" aria-label="Prehľad odhadov">
@@ -2059,6 +2122,10 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       if (checking) return;
       checking = true; $("#sgo-guardian-refresh").disabled = true;
       const errors = [];
+      let completed = 0, total = null;
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-guardian-progress",
+        { phase: "Kontrola prehľadu", completed, total, detail, state });
+      progress("Pripravujem kontrolu.");
       try {
         await ready;
         if (!restored) throw new Error("Uložené údaje sa nepodarilo načítať.");
@@ -2067,9 +2134,12 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           ["ranking", (_text, doc) => readRanking(doc)], ["vala", (_text, doc) => readTarget(doc, "vala")],
           ["odyssean", (_text, doc) => readTarget(doc, "odyssean")], ["runner", (_text, doc) => readRunner(doc)]];
         if (isAdventMonth(calendarNow())) checks.push(["advent", (_text, doc) => readAdvent(doc, calendarNow())]);
+        total = checks.length + (config.id && config.token ? 1 : 0);
+        progress("Načítavam herné stránky.");
         for (const [key, read] of checks) {
           if (!canEdit()) throw new Error("Prebieha iná operácia. Kontrola zastavená.");
           $("#sgo-guardian-status").textContent = `Kontrolujem ${{ bonus: "bonus", casino: "Herňu", nn: "NN", ranking: "TOP 3", vala: "Valu", odyssean: "Odysseana", runner: "Runnera", advent: "Advent" }[key]}…`;
+          progress($("#sgo-guardian-status").textContent);
           let doc;
           try { doc = await getDocument(new URL(routes[key], location.href).href); }
           catch (error) {
@@ -2096,9 +2166,11 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           }
           render();
           await storage.set("sgo-guardian", state);
+          completed++; progress($("#sgo-guardian-status").textContent);
         }
         if (config.id && config.token) {
           $("#sgo-lottery-sync").textContent = "Synchronizujem…";
+          progress("Synchronizujem históriu.");
           try {
             history = await syncHistory(config, history);
             await storage.set("sgo-lottery-history", history);
@@ -2108,10 +2180,13 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
             $("#sgo-lottery-sync").textContent = `Nesynchronizované: ${error.message}`;
             errors.push(error.message); log(`Gist: ${error.message}`, "error");
           }
+          completed++;
         } else $("#sgo-lottery-sync").textContent = "Iba lokálna história · nastav Gist ID a token.";
         $("#sgo-guardian-status").textContent = errors.length ? `Časť kontroly zlyhala: ${errors.join(" ")}` : "Aktualizované · ďalšia kontrola iba po kliknutí.";
+        progress($("#sgo-guardian-status").textContent, errors.length ? "error" : "done");
       } catch (error) {
         $("#sgo-guardian-status").textContent = `Kontrola zastavená: ${error.message}`;
+        progress(error.message, "error");
         log(`Kontroly: ${error.message}`, "error");
       } finally { checking = false; $("#sgo-guardian-refresh").disabled = false; }
     });
@@ -2165,12 +2240,21 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         log(`Herňa: ${error.message}`, "error");
       }
     });
-    function stopNNWatch(message = "Sledovanie NN zastavené.") {
+    function showNNProgress(watch, detail, state = "running") {
+      const confirming = watch?.confirmations > 0;
+      C.showProgress(container, "sgo-nn-progress", {
+        phase: confirming ? "Overovanie novej ponuky NN" : "Sledovanie NN",
+        completed: watch?.confirmations || 0, total: confirming ? 3 : null, detail, state
+      });
+    }
+    function stopNNWatch(message = "Sledovanie NN zastavené.", state = "stopped") {
+      const watch = readNNWatch();
       clearTimeout(nnTimer);
       nnTimer = null;
       writeNNWatch(null);
       render();
       $("#sgo-guardian-status").textContent = message;
+      showNNProgress(watch, message, state);
       log(`NN: ${message}`);
     }
     async function stepNNWatch(watch) {
@@ -2205,12 +2289,14 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           render();
           showNNAlert(document, details);
           $("#sgo-guardian-status").textContent = `POTVRDENÉ NOVÉ NN (${details.length})! Klikni kamkoľvek pre zatvorenie upozornenia.`;
+          showNNProgress(watch, $("#sgo-guardian-status").textContent, "done");
           log(`NN: POTVRDENÉ 3× po sebe! Nové ponuky v obchode: ${details.join(", ")}.`, "success");
           return;
         }
         writeNNWatch(watch);
         const fastDelay = delayFn("confirm");
         $("#sgo-guardian-status").textContent = `Zachytené nové NN (${watch.confirmations}/3) · okamžité overenie…`;
+        showNNProgress(watch, $("#sgo-guardian-status").textContent);
         log(`NN: zachytená nová ponuka (${watch.confirmations}/3): ${details.join(", ")}. Okamžitý kontrolný refresh.`);
         nnTimer = setTimeout(() => {
           navigate(new URL(nnDestination, location.href).href);
@@ -2227,6 +2313,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       const waitMs = delayFn("human");
       const sec = (waitMs / 1000).toFixed(1);
       $("#sgo-guardian-status").textContent = `Sledujem NN (základ: ${current.length}) · ďalší refresh o ${sec} s…`;
+      showNNProgress(watch, $("#sgo-guardian-status").textContent);
       nnTimer = setTimeout(() => {
         navigate(new URL(nnDestination, location.href).href);
       }, waitMs);
@@ -2235,6 +2322,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       try {
         const watch = readNNWatch();
         if (!watch?.active) return;
+        showNNProgress(watch, "Obnovujem sledovanie NN.");
         await ready;
         if (!restored) throw new Error("Evidenciu NN sa nepodarilo načítať.");
         render();
@@ -2245,7 +2333,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         }
         await stepNNWatch(watch);
       } catch (error) {
-        stopNNWatch(`Sledovanie zastavené: ${error.message}`);
+        stopNNWatch(`Sledovanie zastavené: ${error.message}`, "error");
         log(`NN: ${error.message}`, "error");
       }
     }
@@ -2258,6 +2346,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         if (!canEdit()) throw new Error("Najprv zastav útoky a počkaj na dokončenie operácie.");
         const watch = { active: true, baseline: isPlanetMarket(location.href) ? readMarketOffers(document) : null, confirmations: 0 };
         writeNNWatch(watch);
+        showNNProgress(watch, "Spúšťam sledovanie NN.");
         render();
         if (!isPlanetMarket(location.href)) {
           log("NN: spúšťam sledovanie a otváram Obchod > Planéty.");
@@ -2270,6 +2359,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         writeNNWatch(null);
         render();
         $("#sgo-guardian-status").textContent = `NN: ${error.message}`;
+        showNNProgress(null, error.message, "error");
         log(`NN: ${error.message}`, "error");
       }
     });
@@ -2335,7 +2425,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     return attackFilter(owner, "7");
   }
 
-  async function loadReports(url, owner, postDocument, { spyOnly, now }) {
+  async function loadReports(url, owner, postDocument, { spyOnly, now, onPage = () => {} }) {
     const collected = [];
     const visited = new Set();
     const filter = spyOnly ? spyFilter(owner) : attackFilter(owner);
@@ -2356,6 +2446,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       if (!table) throw new Error("Nenašiel sa filtrovaný denník útokov.");
       const entries = spyOnly ? readSpies(doc, owner) : readAttacks(doc, owner);
       collected.push(...entries);
+      onPage(visited.size);
       const older = spyOnly && entries.some(entry => entry.time < now - 86400000);
       const link = [...doc.querySelectorAll("a[href]")].find(a => /^Další\s*»/.test(clean(a.textContent)));
       if (!link || older) break;
@@ -2376,8 +2467,8 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     return loadReports(url, owner, postDocument, { spyOnly: true, now });
   }
 
-  function loadAttacks(url, owner, postDocument) {
-    return loadReports(url, owner, postDocument, { spyOnly: false });
+  function loadAttacks(url, owner, postDocument, onPage) {
+    return loadReports(url, owner, postDocument, { spyOnly: false, onPage });
   }
 
   function randomPlanetName(existing, random = () => {
@@ -2631,6 +2722,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       <div class="sgo-watch-heading"><div><span class="sgo-eyebrow">VOJNOVÝ PREHĽAD</span><strong>Vlastná pripravenosť</strong></div><button type="button" id="sgo-war-refresh">Obnoviť</button></div>
       <p class="sgo-note">Obnovenie je ručné. Zaplátať priamo mení planéty a hromadne presúva obyvateľov.</p>
       <div id="sgo-war-status" class="sgo-war-status" role="status">Zatiaľ neobnovené.</div>
+      ${C.progressMarkup("sgo-war-refresh-progress")}
       <section class="sgo-war-card"><strong>Univerzály</strong><div id="sgo-war-army"></div></section>
       <section class="sgo-war-card"><strong>Obrana planét</strong><div id="sgo-war-defense-summary"></div>
         <p class="sgo-note">Premenuje vybrané planéty, dostavia mestá, naplní všetky planéty z vlastných ponúk a postaví chýbajúcu obranu; podľa potreby búra výrobne.</p>
@@ -2935,9 +3027,14 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       $("#sgo-war-refresh").disabled = true;
       render();
       status("Načítavam armádu, planéty a denník útokov…");
+      let completed = 0;
+      const progress = (detail, state = "running", total = 4) => C.showProgress(container, "sgo-war-refresh-progress",
+        { phase: "Obnovenie vojny", completed, total, detail, state });
+      progress("Overujem hráča.");
       try {
         if (!await ready) throw new Error("Nastavenia obrany sa nepodarilo načítať; obnov stránku.");
         const nextOwner = readOwner(await getDocument(gameUrl({ page: "prehled" })));
+        completed = 1; progress("Kontrolujem armádu.");
         let nextArmy = null;
         let nextArmyError = "";
         try {
@@ -2947,6 +3044,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           nextArmyError = error.message;
           log(`Vojna: kontrola armády preskočená: ${nextArmyError}`, "error");
         }
+        completed = 2; progress("Načítavam planéty.");
         const planetDoc = await getDocument(gameUrl({ page: "planety" }));
         const nextPlanets = readPlanets(planetDoc, undefined, targets);
         renameHistory = await withRenameLock(async () => {
@@ -2960,7 +3058,9 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           return storedHistory;
         });
         historyReady = true;
-        const nextAttacks = await loadAttacks(gameUrl({ page: "jednotky" }), nextOwner, postDocument);
+        completed = 3; progress("Načítavam denník útokov.", "running", null);
+        const nextAttacks = await loadAttacks(gameUrl({ page: "jednotky" }), nextOwner, postDocument,
+          count => progress(`Prejdených stránok denníka: ${count}.`, "running", null));
         const current = recentSpies(nextAttacks.filter(entry => /\binformace\b/i.test(entry.result)));
         const previous = await storage.get(SPY_KEY) || [];
         const cutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -2993,7 +3093,9 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         const fresh = newSpyIds.size;
         status(`Obnovené ${new Date(lastUpdated).toLocaleTimeString("sk-SK")}${fresh ? ` · ${fresh} nová špionáž` : ""}${armyError ? " · kontrola armády preskočená" : ""}.`);
         log(`Vojna: prehľad obnovený; ${planets.length} planét, ${attacks.length} útokov na teba, ${fresh} nových špionáží.`);
+        completed = 4; progress(`Načítaných útokov: ${attacks.length}.`, "done");
       } catch (error) {
+        progress(error.message, "error");
         status(`Obnovenie zlyhalo: ${error.message}`, true);
         log(`Vojna: obnovenie zlyhalo: ${error.message}`, "error");
       } finally {
@@ -3880,6 +3982,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         <p class="sgo-hint">Vyber hráča, planétu a informáciu. Jedno kliknutie odošle jednu špionáž; sondy môžu padnúť.</p></div>
       <div class="sgo-intel-search"><label for="sgo-intel-target">CIEĽ PRIESKUMU</label><div><input id="sgo-intel-target" type="text" placeholder="Presné meno hráča" autocomplete="off"><button type="button" id="sgo-intel-load">Načítať</button></div>
         <p class="sgo-intel-status" id="sgo-intel-status" role="status">Zadaj meno hráča a načítaj jeho planéty.</p></div>
+      ${C.progressMarkup("sgo-intel-progress")}
       <section class="sgo-war-card sgo-war-card-mission"><strong>Špionáž planéty</strong>
         <label class="sgo-intel-label">Planéta<select id="sgo-intel-planet" aria-label="Planéta"></select></label>
         <label class="sgo-intel-label">Čo zistiť<select id="sgo-intel-field" aria-label="Informácia"></select></label>
@@ -4085,6 +4188,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       const seen = new Set(visited), imported = [], foundRecent = [];
       let pages = 0;
       while (next && pages < RECON_BATCH_SIZE) {
+        C.showProgress(container, "sgo-intel-progress", { phase: "Prehľadávanie Rozviedky", completed: pages, total: null, detail: `Prejdených stránok: ${seen.size}.` });
         if (pages) await reconDelay();
         if (!canEdit()) throw new Error("Začala iná operácia; prehľadávanie Rozviedky bolo zastavené.");
         if (seen.has(next)) throw new Error("Stránkovanie Rozviedky sa opakuje.");
@@ -4094,6 +4198,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           throw new Error("Hra nevrátila rozpoznanú stránku Rozviedky.");
         }
         seen.add(address); pages++;
+        C.showProgress(container, "sgo-intel-progress", { phase: "Prehľadávanie Rozviedky", completed: pages, total: null, detail: `Prejdených stránok: ${seen.size}.` });
         status(`Prehľadávam Rozviedku · stránka ${seen.size}…`);
         imported.push(...readSpyReports(doc, currentOwner, name));
         if (foundRecent.length < 20) foundRecent.push(...readRecent(doc, name).slice(0, 20 - foundRecent.length));
@@ -4110,6 +4215,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       if (!name) { status("Zadaj presné meno hráča.", true); return; }
       if (!canEdit()) { status("Najprv počkaj na dokončenie prebiehajúcej operácie.", true); return; }
       busy = true; render(); status("Načítavam hráča a prehľad…");
+      C.showProgress(container, "sgo-intel-progress", { phase: "Načítanie hráča", completed: 0, total: null, detail: "Overujem hráča a planéty." });
       try {
         const currentOwner = W.readOwner(await getDocument(url({ page: "prehled" })));
         const doc = await getDocument(spyUrl(name));
@@ -4120,6 +4226,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           new Set(entry.planets.map(item => item.value)).size === entry.planets.length;
         const scan = await scanRecon(reconUrl(), new Set(), currentOwner, name);
         const unitDoc = await getDocument(url({ page: "jednotky", akce: "jednotky" }));
+        C.showProgress(container, "sgo-intel-progress", { phase: "Načítanie hráča", completed: 0, total: null, detail: "Overujem jednotky a ukladám výsledky." });
         const nextUnits = readUnits(unitDoc);
         if (!nextUnits.length) throw new Error("Nepodarilo sa prečítať vlastné jednotky.");
         let saved;
@@ -4153,10 +4260,12 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         reconPlanetsVerified = verifiedPlanets;
         recent = next.recent; units = next.units;
         populatePlanets(next.planet);
+        C.showProgress(container, "sgo-intel-progress", { phase: "Načítanie dokončené", completed: scan.pages, total: scan.pages, detail: `Prejdených stránok Rozviedky: ${scan.pages}.`, state: "done" });
         status(entry.available
           ? `${target} · ${planets.length} planét · sondy ${entry.fields.find(f => f.name === "pocet_druzic")?.available ?? "?"} · špionáže ${entry.remaining ?? "?"}/${entry.maximum ?? "?"}.${verifiedPlanets ? "" : " Aktuálny zoznam planét nie je overený; zistenia sa nečistili."}`
           : `Prehľad načítaný, ale špionáž teraz nie je dostupná: ${entry.status.kind === "cooldown" ? entry.status.message : entry.reason.slice(0, 250)}${previous && !entry.planets.length ? " Zoznam planét je zo staršieho načítania." : ""} Aktuálny zoznam planét nie je overený; zistenia sa nečistili.`, !entry.available);
       } catch (error) {
+        C.showProgress(container, "sgo-intel-progress", { phase: "Načítanie prerušené", completed: 0, total: null, detail: error.message, state: "error" });
         status(`Načítanie zlyhalo: ${error.message}`, true); log(`Vojnový prieskum: ${error.message}`, "error");
       } finally { busy = false; render(); }
     }
@@ -4167,6 +4276,10 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       if (!canEdit()) { status("Najprv počkaj na dokončenie prebiehajúcej operácie.", true); return; }
       spyResult = null; busy = true; render();
       let sent = false;
+      let completed = 0;
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-intel-progress",
+        { phase: "Špionáž planéty", completed, total: 3, detail, state });
+      progress("Overujem hráča.");
       try {
         await W.withRenameLock(async () => {
           const saved = readState(await storage.get(KEY));
@@ -4175,12 +4288,14 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           if (state.reports.length >= MAX_REPORTS) throw new Error(`Denník zistení je plný (${MAX_REPORTS}); špionáž nebola odoslaná.`);
           const actualOwner = W.readOwner(await getDocument(url({ page: "prehled" })));
           if (actualOwner !== owner) throw new Error("Prihlásený hráč sa zmenil; načítaj cieľ znova.");
+          completed = 1; progress("Overujem formulár špionáže.");
           const address = spyUrl(request.target);
           const payload = spyForm(await getDocument(address), address, request.target, request.planet, request.field);
           if (!canEdit()) throw new Error("Začala iná operácia; špionáž nebola odoslaná.");
           const next = { ...state, pending: request };
           await storage.set(KEY, next);
           state = next;
+          completed = 2; progress(`Odosielam sondy na ${request.planet}.`);
           status(`Odosielam ${fieldFor(request.field)[2]} sond na ${request.planet}…`);
           log(`Vojnový prieskum: odosielam ${fieldFor(request.field)[2]} sond na ${request.target}/${request.planet} · ${fieldFor(request.field)[1]}.`);
           sent = true;
@@ -4197,11 +4312,13 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           await storage.set(KEY, done);
           state = done;
           spyResult = report;
+          completed = 3; progress(`Výsledok overený · straty ${report.losses} sond.`, "done");
           const text = report.outcome === "success" ? `${report.label}: ${report.value}` : "Špionáž neuspela";
           status(`${text} · straty ${report.losses} sond.${report.outcome === "success" ? " Údaj platí v čase útoku." : ""}`);
           log(`Vojnový prieskum ${request.target}/${request.planet}: ${text}; straty ${report.losses} sond.`);
         });
       } catch (error) {
+        progress(`${error.message}${sent && state.pending ? " Výsledok je neistý; skontroluj Rozviedku." : ""}`, "error");
         status(`${error.message}${sent && state.pending ? " Výsledok je neistý; skontroluj Rozviedku." : ""}`, true);
         log(`Vojnový prieskum: ${error.message}`, "error");
       } finally { busy = false; render(); }
@@ -4231,6 +4348,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       if (busy || !ready || !reconNext || !target) return;
       if (!canEdit()) { status("Najprv počkaj na dokončenie prebiehajúcej operácie.", true); return; }
       busy = true; render(); status("Prehľadávam ďalšie stránky Rozviedky…");
+      C.showProgress(container, "sgo-intel-progress", { phase: "Prehľadávanie Rozviedky", completed: 0, total: null, detail: "Overujem hráča." });
       try {
         if (W.readOwner(await getDocument(url({ page: "prehled" }))) !== owner) throw new Error("Prihlásený hráč sa zmenil; načítaj cieľ znova.");
         const scan = await scanRecon(reconNext, reconVisited, owner, target);
@@ -4242,9 +4360,11 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           state = { ...saved, reports: merged.reports };
         });
         reconNext = scan.next; reconVisited = scan.seen; reconPages += scan.pages;
+        C.showProgress(container, "sgo-intel-progress", { phase: "Dávka Rozviedky dokončená", completed: scan.pages, total: scan.pages, detail: `Prejdených stránok spolu: ${reconPages}.`, state: "done" });
         status(`Prehľadaných ${reconPages} stránok Rozviedky.${reconNext ? " Ďalšie stránky môžeš načítať tlačidlom." : " Dostupný archív je prejdený."}`);
         log(`Vojnový prieskum: prehľadaných ${reconPages} stránok Rozviedky pre ${target}.`);
       } catch (error) {
+        C.showProgress(container, "sgo-intel-progress", { phase: "Prehľadávanie prerušené", completed: 0, total: null, detail: error.message, state: "error" });
         status(`Rozviedku sa nepodarilo dočítať: ${error.message}`, true);
         log(`Vojnový prieskum: ${error.message}`, "error");
       } finally { busy = false; render(); }
@@ -4376,6 +4496,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       <div class="sgo-rename-tools"><input id="sgo-rename-search" type="search" placeholder="Hľadať planétu" aria-label="Hľadať planétu">
       <button type="button" id="sgo-rename-refresh">Obnoviť</button></div>
       <p id="sgo-rename-status" class="sgo-hint" role="status">Načítaj zoznam planét.</p>
+      ${C.progressMarkup("sgo-rename-progress")}
       <div id="sgo-rename-list" class="sgo-rename-list" role="list" aria-label="Planéty" tabindex="0"></div>`;
     const $ = selector => container.querySelector(selector);
     const url = params => {
@@ -4430,8 +4551,13 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       working = true;
       render();
       status("Načítavam planéty…");
+      let completed = 0;
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-rename-progress",
+        { phase: "Načítanie planét", completed, total: 2, detail, state });
+      progress("Overujem hráča.");
       try {
         const currentOwner = W.readOwner(await getDocument(url({ page: "prehled" })));
+        completed = 1; progress("Načítavam planéty.");
         await W.withRenameLock(async () => {
           const currentPlanets = readPlanets(await getDocument(planetUrl()));
           const currentHistory = W.readRenameHistory(await storage.get(W.RENAMES_KEY));
@@ -4450,7 +4576,9 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         });
         await onRenamed();
         status(`Načítaných ${planets.length} planét.`);
+        completed = 2; progress(`Načítaných planét: ${planets.length}.`, "done");
       } catch (error) {
+        progress(error.message, "error");
         status(`Načítanie zlyhalo: ${error.message}`, true);
         log(`Premenovanie planét: načítanie zlyhalo: ${error.message}`, "error");
       } finally { working = false; render(); }
@@ -4460,10 +4588,15 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       working = true;
       render();
       let record, sent = false;
+      let completed = 0;
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-rename-progress",
+        { phase: "Premenovanie planéty", completed, total: 4, detail, state });
+      progress("Overujem hráča.");
       try {
         await W.withRenameLock(async () => {
           const currentOwner = W.readOwner(await getDocument(url({ page: "prehled" })));
           if (currentOwner !== owner) throw new Error("Prihlásený hráč sa zmenil; obnov zoznam.");
+          completed = 1; progress("Kontrolujem formulár.");
           const currentHistory = W.readRenameHistory(await storage.get(W.RENAMES_KEY));
           if (currentHistory.some(item => item.owner === owner && item.planetId === planet.id && item.state === "pending")) {
             throw new Error("Predchádzajúce premenovanie má neistý výsledok; obnov zoznam.");
@@ -4483,8 +4616,10 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           await storage.set(W.RENAMES_KEY, currentHistory);
           history = currentHistory;
           status(`Premenúvam ${planet.name} → ${newName}…`);
+          completed = 2; progress(`Odosielam ${planet.name} → ${newName}.`);
           sent = true;
           await postDocument(action.href, body);
+          completed = 3; progress("Overujem nový názov.");
           const verified = readPlanets(await getDocument(address)).find(item => item.id === planet.id);
           if (verified?.name !== newName) {
             if (verified?.name === planet.name) {
@@ -4500,9 +4635,11 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         });
         await onRenamed();
         status(`Premenované ${planet.name} → ${newName}.`);
+        completed = 4; progress(`Premenované ${planet.name} → ${newName}.`, "done");
         log(`Premenovanie planét: ${planet.name} → ${newName}.`);
       } catch (error) {
         const uncertain = sent && record?.state === "pending" ? " Výsledok je neistý; obnov zoznam, zmenu neopakujem." : "";
+        progress(`${error.message}${uncertain}`, "error");
         status(`Premenovanie zlyhalo: ${error.message}${uncertain}`, true);
         log(`Premenovanie planét: ${error.message}${uncertain}`, "error");
       } finally { working = false; render(); }
@@ -4518,6 +4655,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
 
 (function (root) {
   "use strict";
+  const C = typeof module !== "undefined" && module.exports ? require("./core.js") : root.SGO;
   const LOG_KEY = "sgo-missions-log";
   const PENDING_KEY = "sgo-missions-pending";
   const base = { page: "jednotky", akce: "sgc-team" };
@@ -4772,6 +4910,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       <section class="sgo-missions-progress" aria-labelledby="sgo-missions-progress-title">
         <div class="sgo-missions-progress-info">
         <div class="sgo-missions-progress-heading"><h3 id="sgo-missions-progress-title">Priebeh</h3><button type="button" id="sgo-missions-stop" disabled>Zastaviť</button></div>
+        ${C.progressMarkup("sgo-missions-bar")}
         <p id="sgo-missions-progress-count" class="sgo-missions-progress-count"></p>
         <p id="sgo-missions-status" role="status">Pripravené na spustenie.</p>
         <div id="sgo-missions-pending" hidden><p>Výsledok poslednej akcie nie je istý. Over ho v hre pred pokračovaním.</p><button type="button" id="sgo-missions-ack">Overil som stav v hre</button></div>
@@ -4788,6 +4927,11 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     let dockList = [];
     let selectedShips = new Set();
     let selectedMission = "";
+    let progress = { phase: "Príprava", completed: 0, total: null, detail: "", state: "running" };
+    const updateProgress = update => {
+      progress = { ...progress, ...update };
+      C.showProgress(container, "sgo-missions-bar", progress);
+    };
     function lines() {
       const value = JSON.parse(sessionStorage.getItem(LOG_KEY) || "[]");
       if (!Array.isArray(value) || value.some(x => typeof x !== "string")) throw new Error("Denník misií je poškodený.");
@@ -4860,7 +5004,9 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       log("Načítavam členov tímov, ktoré nie sú na misii.");
       const ids = memberIds(await getDocument(gameUrl("stanka")));
       log(`Na kontrolu: ${ids.length} členov.`);
+      updateProgress({ phase: "Príprava členov", completed: 0, total: ids.length });
       for (const [index, id] of ids.entries()) {
+        updateProgress({ completed: index, detail: `Kontrolujem člena ${id}.` });
         $("#sgo-missions-progress-count").textContent = `Príprava členov: ${index + 1} / ${ids.length}`;
         await pause();
         const doc = await getDocument(gameUrl("clen-detail", { clen_id: id }));
@@ -4874,6 +5020,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           await pause();
           await action("trenovat_za_xp.php", { clen_id: id, random: "1" }, `Člen ${id}, náhodné XP`);
         }
+        updateProgress({ completed: index + 1 });
       }
       $("#sgo-missions-progress-count").textContent = `Príprava členov: ${ids.length} / ${ids.length}`;
       log("Kontrola členov dokončená.");
@@ -4881,6 +5028,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     async function dispatch() {
       log("Načítavam dostupné tímy.");
       const available = new Set(availableTeamIds(await getDocument(gameUrl("stanka"))));
+      updateProgress({ phase: "Kontrola tímov", completed: 0, total: available.size });
       $("#sgo-missions-progress-count").textContent = `Vyslané tímy: 0 / ${available.size}`;
       if (!available.size) { log("Žiadny tím nie je voľný; misie netreba prehľadávať."); return; }
       log("Načítavam dostupné misie.");
@@ -4889,6 +5037,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       const details = new Map();
       let sent = 0;
       for (const [teamIndex, teamId] of [...available].entries()) {
+        updateProgress({ completed: teamIndex, detail: `Kontrolujem tím ${teamId} · vyslaných ${sent}.` });
         let dispatched = false;
         for (const [index, mission] of missions.entries()) {
           $("#sgo-missions-progress-count").textContent = `Vyslané tímy: ${sent} / ${available.size} · tím ${teamIndex + 1} / ${available.size} · misia ${index + 1} / ${missions.length}`;
@@ -4922,6 +5071,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           }
         }
         if (!dispatched) log(`Tím ${teamId}: nenašla sa vhodná misia.`);
+        updateProgress({ completed: teamIndex + 1, detail: `Vyslaných tímov: ${sent}.` });
       }
       if (stopped) throw new Error("Zastavené používateľom.");
       $("#sgo-missions-progress-count").textContent = `Vyslané tímy: ${sent} / ${available.size}`;
@@ -5039,7 +5189,9 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       if (!currentId || !ships.some(ship => ship.id === currentId)) throw new Error("Nerozpoznaná loď v prehľade misií.");
       const currentCandidates = shipMissionCandidates(doc, currentId, missions);
       const firstMission = missions.find(mission => currentCandidates.get(mission.id)) || missions[0];
+      updateProgress({ phase: "Dostupnosť lodí", completed: 0, total: ships.length });
       for (const [index, ship] of ships.entries()) {
+        updateProgress({ completed: index, detail: ship.name });
         $("#sgo-missions-progress-count").textContent = `Prehľad dostupnosti lodí: ${index + 1} / ${ships.length}`;
         if (ship.id === currentId) {
           candidatesByShip.push({ ship, candidates: currentCandidates, firstDetail: null });
@@ -5050,8 +5202,10 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           const firstDetail = candidates.get(firstMission.id) ? shipDetail(shipDoc, firstMission.id, ship.id) : null;
           candidatesByShip.push({ ship, candidates, firstDetail });
         }
+        updateProgress({ completed: index + 1 });
       }
       const total = candidatesByShip.reduce((sum, item) => sum + [...item.candidates.values()].filter(Boolean).length, 0);
+      updateProgress({ phase: "Overenie cien", completed: 0, total, detail: "" });
       for (const { ship, candidates, firstDetail } of candidatesByShip) {
         for (const mission of options) {
           if (!candidates.get(mission.id)) {
@@ -5066,6 +5220,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
           }
           mission.ships.push({ ...ship, ...detail });
           completed++;
+          updateProgress({ completed, detail: `${ship.name} · ${mission.name}` });
         }
         log(`${ship.name}: overených ${[...candidates.values()].filter(Boolean).length} dostupných kandidátov.`);
       }
@@ -5085,7 +5240,9 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       }
       let sent = 0;
       const chosen = mission.ships.filter(ship => selectedShips.has(ship.id));
+      updateProgress({ phase: "Kontrola lodí", completed: 0, total: chosen.length });
       for (const [index, ship] of chosen.entries()) {
+        updateProgress({ completed: index, detail: `${ship.name} · vyslaných ${sent}.` });
         $("#sgo-missions-progress-count").textContent = `Lode: ${index + 1} / ${chosen.length} · vyslané ${sent}`;
         if (ship.excludedByGame) { log(`${ship.name}: misia nie je dostupná, preskakujem.`); continue; }
         await pause();
@@ -5126,7 +5283,9 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       if (sessionStorage.getItem(PENDING_KEY)) { log("Najprv over neistý výsledok poslednej akcie v hre.", true); return; }
       if (!canEdit()) { log("Najprv dokonči inú prebiehajúcu operáciu."); return; }
       working = true; stopped = false; draw();
-      try { await task(); } catch (error) { log(`Zastavené: ${error.message}`, error.message !== "Zastavené používateľom."); }
+      updateProgress({ phase: "Príprava", completed: 0, total: null, detail: "Načítavam údaje.", state: "running" });
+      try { await task(); updateProgress({ completed: progress.total ?? progress.completed, state: "done" }); }
+      catch (error) { updateProgress({ state: error.message === "Zastavené používateľom." ? "stopped" : "error", detail: error.message }); log(`Zastavené: ${error.message}`, error.message !== "Zastavené používateľom."); }
       finally { working = false; draw(); }
     }
     $("#sgo-missions-prepare").addEventListener("click", () => run(prepare));
@@ -5220,6 +5379,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         <button type="button" id="sgo-load" title="Znovu načítať limity, jednotky a planéty">Obnoviť</button>
       </div>
       <div class="sgo-status-box"><span id="sgo-state">PRIPRAVENÝ</span><div id="sgo-status" class="sgo-status" role="status"></div></div>
+      ${C.progressMarkup("sgo-attacks-progress")}
       <div class="sgo-actions"><button type="button" id="sgo-start">Spustiť útoky <span aria-hidden="true">&rarr;</span></button>
         <button type="button" id="sgo-stop">Zastaviť</button></div>
       <div class="sgo-tabs" role="tablist" aria-label="Sekcie pomocníka">
@@ -5336,6 +5496,10 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     $("#sgo-status").textContent = text;
     root.dataset.state = state;
     $("#sgo-state").textContent = { running: "PREBIEHA MISIA", loading: "NAČÍTAVAM", idle: "PRIPRAVENÝ", waiting: "COOLDOWN", error: "VYŽADUJE POZORNOSŤ" }[state];
+    if (run?.active) C.showProgress(root, "sgo-attacks-progress", {
+      phase: "Séria útokov", completed: run.completed || 0, total: null,
+      detail: `Potvrdených výsledkov: ${run.completed || 0}. ${text}`
+    });
   }
   function showTab(tab, save = true) {
     for (const name of ["attacks", "activity"]) {
@@ -5423,10 +5587,17 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     });
   }
   function stop(message, level = "info") {
+    const active = Boolean(run?.active), wasBusy = busy;
+    busy = false;
     operation++;
     clearTimeout(timer);
     clearTimeout(watchdog);
     if (run) { run.active = false; run.pending = null; }
+    if (active || wasBusy) C.showProgress(root, "sgo-attacks-progress", {
+      phase: active ? "Séria útokov" : "Načítanie útokov", completed: run?.completed || 0, total: null,
+      detail: active ? `Potvrdených výsledkov: ${run.completed || 0}. ${message}` : message,
+      state: level === "error" ? "error" : message.startsWith("Hotovo:") ? "done" : "stopped"
+    });
     status(message, level === "error" ? "error" : "idle");
     log(message, level);
     controls();
@@ -5566,6 +5737,10 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     if (busy || run?.active || parks?.isWorking || intel?.isWorking || missions?.isWorking) return;
     const ownOperation = ++operation;
     busy = true; controls(); status("Načítavam jednotky a limity zo stránky...");
+    let completed = 0, total = null;
+    const progress = (detail, state = "running") => C.showProgress(root, "sgo-attacks-progress",
+      { phase: "Načítanie útokov", completed, total, detail, state });
+    progress("Načítavam ciele a typy útokov.");
     try {
       log("Nacitavam Vesmir > Uprchlici. Ziadny utok sa pri nacitani neodosiela.");
       const refugees = await getDocument(gameUrl({ page: "vesmir", jak: "98" }));
@@ -5588,6 +5763,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         url: new URL(a.getAttribute("href"), location.href).href
       })).filter(a => a.id && new URL(a.url).searchParams.get("cil") === currentTarget);
       if (!definitions.length) throw new Error("Nenasiel som typy utokov a ich limity.");
+      total = definitions.length; progress("Overujem typy útokov.");
       const found = [];
       for (const definition of definitions) {
         if (ownOperation !== operation) return;
@@ -5595,12 +5771,14 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         if (ownOperation !== operation) return;
         const entry = { ...C.attackPage(doc, definition.id, definition.url, currentTarget), label: definition.label };
         found.push(entry);
+        completed++; progress(`Overený útok: ${entry.label}.`);
         log(`${entry.label}: ${entry.remaining ?? "?"}/${entry.maximum ?? "?"}; ${entry.available ? entry.fields.map(f => `${f.label}: ${f.available}`).join(", ") : entry.reason.slice(0, 300)}`);
       }
       catalog = found;
       data.catalog = found;
       drawPlans(); status("Údaje sú aktuálne. Vyber typy útokov a jednotky.", "idle");
-    } catch (error) { if (ownOperation === operation) stop(`Nacitanie zlyhalo: ${error.message}`, "error"); }
+      progress("Typy útokov načítané.", "done");
+    } catch (error) { if (ownOperation === operation) { stop(`Nacitanie zlyhalo: ${error.message}`, "error"); progress(error.message, "error"); } }
     finally { if (ownOperation === operation || !run?.active) { busy = false; controls(); } }
   }
   function schedule(delay) {
@@ -5741,6 +5919,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         log(`Bojovy report: ${C.clean(copy.textContent).slice(0, 4000)}`);
       }
       run.pending = null;
+      run.completed = (run.completed || 0) + 1;
       run.retries[pending.id] = 0;
       run.deadlines[pending.id] = Date.now();
       persist();
@@ -5777,7 +5956,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       const targetName = data.target || C.TARGET;
       if (!confirm(`Spustit ${selected.map(e => e.label).join(", ")} na ${targetName}? Pocet utokov urcuju zostavajuce limity hry. Jednotky mozu byt stratene.`)) return;
       run = {
-        active: true, target: targetName, plans: JSON.parse(JSON.stringify(data.plans)),
+        active: true, completed: 0, target: targetName, plans: JSON.parse(JSON.stringify(data.plans)),
         order: selected.map(e => e.id), labels: Object.fromEntries(selected.map(e => [e.id, e.label])),
         cursor: 0, deadlines: {}, retries: {}, pending: null, preparing: null
       };
@@ -5788,7 +5967,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       controls(); schedule();
     } catch (error) { stop(error.message, "error"); }
   });
-  $("#sgo-stop").addEventListener("click", () => { busy = false; stop("Zastavene pouzivatelom. Uz odoslany utok nie je mozne vratit."); });
+  $("#sgo-stop").addEventListener("click", () => stop("Zastavene pouzivatelom. Uz odoslany utok nie je mozne vratit."));
   $("#sgo-collapse").addEventListener("click", () => {
     if (touchLayout.matches) { revealGame(); return; }
     data.panelCollapsed = !data.panelCollapsed;

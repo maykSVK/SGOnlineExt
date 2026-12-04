@@ -111,6 +111,7 @@
       <details class="sgo-watch-settings sgo-parks-help"><summary>Ako to funguje?</summary>
       <p class="sgo-hint">Stačí, aby aspoň jedna zapnutá stavba bola pod cieľom (OR). Dopĺňajú sa iba chýbajúce stavby, existujúce nad cieľom sa nerušia. Predvyplnenie potvrdíš v hre. Hromadná stavba sa odošle priamo; miesto sa podľa potreby uvoľní výrobnami. Zastavenie nevráti odoslanú stavbu.</p></details>
       <p id="sgo-parks-status" class="sgo-hint" role="status">Načítanie je ručné.</p>
+      ${C.progressMarkup("sgo-parks-operation")}
       <div class="sgo-parks-selection"><button type="button" id="sgo-parks-all">Označiť všetko</button><button type="button" id="sgo-parks-none">Zrušiť výber</button><span id="sgo-parks-selected">Vybrané 0</span></div>
       <div class="sgo-parks-scroll" tabindex="0" role="region" aria-label="Dostavby planét"><div id="sgo-parks-list" role="list"></div><p id="sgo-parks-empty" class="sgo-hint">Načítaj planéty tlačidlom Obnoviť údaje.</p></div>
       <div class="sgo-parks-checkout"><p id="sgo-parks-totals">Označ planéty, ktoré chceš upraviť.</p><p id="sgo-parks-budget" class="sgo-hint" role="status"></p>
@@ -249,17 +250,21 @@
       await draftsReady;
       if (working) return;
       working = true; stopped = false; controls(); message("Načítavam planéty a aktuálne stavby…");
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-parks-operation",
+        { phase: "Načítanie dostavieb", completed: 0, total: null, detail, state });
+      progress("Načítavam stavby.");
       try {
         if (!await ready) throw new Error("Nastavenia sa nepodarilo načítať; obnov stránku.");
         if (!canEdit()) throw new Error("Najprv dokonči prebiehajúcu operáciu.");
         const doc = await buildings();
-        if (stopped) { message("Načítanie zastavené; predchádzajúci prepočet zostal zachovaný."); return; }
+        if (stopped) { progress("Načítanie zastavené.", "stopped"); message("Načítanie zastavené; predchádzajúci prepočet zostal zachovaný."); return; }
         const next = readPlanets(doc), pendingResolved = await reconcilePending(next);
         updateBudget(doc); planets = next; updatedAt = Date.now(); selected.clear(); prefilled.clear();
         await persist();
         if (pendingResolved) message(`Načítaných ${planets.length} planét. Filtrujem podľa nastavení.`);
         log(`Dostavby: načítaných ${planets.length} planét.`);
-      } catch (error) { message(error.message, true); log(`Dostavby: ${error.message}`, "error"); }
+        progress(`Načítaných planét: ${planets.length}.`, "done");
+      } catch (error) { progress(error.message, "error"); message(error.message, true); log(`Dostavby: ${error.message}`, "error"); }
       finally { working = false; controls(); render(); }
     }
     async function buildSelected() {
@@ -269,11 +274,16 @@
       if (!queue.length) return;
       working = true; stopped = false; controls(); render();
       let completed = 0;
+      let processed = 0;
+      const progress = (detail, state = "running") => C.showProgress(container, "sgo-parks-operation",
+        { phase: "Dostavby planét", completed: processed, total: queue.length, detail, state });
+      progress("Pripravujem stavbu.");
       try {
         if (!await ready) throw new Error("Nastavenia sa nepodarilo načítať; obnov stránku.");
         await withLock(async () => {
           for (const queued of queue) {
             if (stopped) break;
+            progress(`Overujem ${queued.name} · postavených ${completed}.`);
             if (!canEdit()) throw new Error("Najprv dokonči prebiehajúcu operáciu.");
             message(`Overujem ${queued.name} (${completed + 1}/${queue.length})…`);
             const doc = await buildings(), current = readPlanets(doc); updateBudget(doc);
@@ -282,7 +292,7 @@
             if (!planet) throw new Error(`${queued.name}: planéta už nemá pôvodný názov alebo ju nevlastníš.`);
             const report = calculate(planet, config);
             if (!report.matches) {
-              planets = planets.map(p => p.id === planet.id ? planet : p); selected.delete(planet.id); updatedAt = Date.now(); await persist(); render(); continue;
+              planets = planets.map(p => p.id === planet.id ? planet : p); selected.delete(planet.id); updatedAt = Date.now(); await persist(); render(); processed++; progress(`${planet.name}: stavba už nie je potrebná.`); continue;
             }
             const plan = fill(doc, report);
             const form = [...doc.forms].find(item => item.querySelector('[name="parku"]') && item.querySelector('[name="postavit"]'));
@@ -309,7 +319,7 @@
             }
             await storage.set(PENDING, null);
             planets = planets.map(p => p.id === actual.id ? actual : p); selected.delete(actual.id); updatedAt = Date.now(); await persist();
-            completed++; log(`Dostavby ${planet.name}: stavba overená.`); render();
+            completed++; processed++; progress(`${planet.name}: stavba overená · postavených ${completed}.`); log(`Dostavby ${planet.name}: stavba overená.`); render();
             if (!stopped && queued !== queue[queue.length - 1]) {
               const pause = delayFn(); message(`Hotovo ${completed}/${queue.length} · pauza ${(pause / 1000).toFixed(1)} s.`);
               log(`Dostavby: pauza ${(pause / 1000).toFixed(1)} s.`); await sleep(pause);
@@ -317,7 +327,8 @@
           }
         });
         message(`${stopped ? "Zastavené" : "Dokončené"} · overených stavieb ${completed}/${queue.length}.`);
-      } catch (error) { message(error.message, true); log(`Dostavby: ${error.message}`, "error"); }
+        progress(`Overených stavieb: ${completed}.`, stopped ? "stopped" : "done");
+      } catch (error) { progress(error.message, "error"); message(error.message, true); log(`Dostavby: ${error.message}`, "error"); }
       finally { working = false; controls(); render(); }
     }
     const ready = (async () => {

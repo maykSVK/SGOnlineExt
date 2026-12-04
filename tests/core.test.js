@@ -2,6 +2,30 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const C = require("../core.js");
 
+test("shared progress distinguishes known totals, unknown totals and stopped operations", () => {
+  const nodes = new Map();
+  const container = { querySelector(selector) {
+    if (!nodes.has(selector)) nodes.set(selector, { dataset: {}, removeAttribute(name) { delete this[name]; } });
+    return nodes.get(selector);
+  } };
+  const update = value => C.showProgress(container, "progress", value);
+  assert.match(C.progressMarkup("progress"), /<progress[^>]*aria-label=/);
+  update({ phase: "Dávka", completed: 2, total: 5, detail: "Spracovanie" });
+  assert.equal(nodes.get("#progress").dataset.state, "running");
+  assert.equal(nodes.get("#progress-bar").value, 2);
+  assert.equal(nodes.get("#progress-bar").max, 5);
+  assert.equal(nodes.get("#progress-phase").textContent, "Dávka · 2/5");
+  update({ phase: "Stránky", completed: 3, total: null, detail: "3 stránky" });
+  assert.equal(nodes.get("#progress-bar").value, undefined);
+  assert.equal(nodes.get("#progress-bar").hidden, false);
+  update({ phase: "Stránky", completed: 3, total: null, detail: "Chyba", state: "error" });
+  assert.equal(nodes.get("#progress-bar").hidden, true);
+  assert.equal(nodes.get("#progress-detail").textContent, "Chyba");
+  update({ phase: "Prázdna dávka", completed: 0, total: 0, state: "done" });
+  assert.equal(nodes.get("#progress-bar").max, 1);
+  assert.equal(nodes.get("#progress-bar").value, 0);
+});
+
 test("strict counts support Czech thousands, reject invalid values", () => {
   assert.equal(C.integer("48\u00a0930"), 48930);
   for (const input of ["", "-1", "1.5", "1e3", "Infinity", "99999999999999999"]) assert.equal(C.integer(input), null);

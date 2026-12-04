@@ -32,11 +32,12 @@ function buildings(states = {
   };
 }
 class Element {
-  constructor(doc) { this.ownerDocument = doc; this.children = []; this.listeners = {}; this.value = ""; }
+  constructor(doc) { this.ownerDocument = doc; this.children = []; this.listeners = {}; this.dataset = {}; this.value = ""; }
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
   addEventListener(name, callback) { this.listeners[name] = callback; }
   setAttribute(name, value) { this[name] = value; }
+  removeAttribute(name) { delete this[name]; }
 }
 function container(doc = buildings()) {
   doc.createElement = () => new Element(doc);
@@ -164,6 +165,9 @@ test("bulk builds selected planets with fresh OR recheck, correct form and verif
   assert.match(f.ui.querySelector("#sgo-parks-totals").textContent, /\+100 SDI · \+200 BS · −250 výroben/);
   assert.match(f.ui.querySelector("#sgo-parks-budget").textContent.replace(/\s/g, ""), /12100/);
   await f.module.buildSelected();
+  assert.equal(f.ui.querySelector("#sgo-parks-operation").dataset.state, "done");
+  assert.equal(f.ui.querySelector("#sgo-parks-operation-bar").value, 1);
+  assert.equal(f.ui.querySelector("#sgo-parks-operation-bar").max, 1);
   assert.equal(f.calls.length, 1);
   assert.equal(f.calls[0].get("sdi"), "100"); assert.equal(f.calls[0].get("bs"), "200");
   assert.equal(f.calls[0].get("parku"), ""); assert.equal(f.calls[0].get("vyroben"), "-250");
@@ -183,6 +187,8 @@ test("select all prices partial deficits and bulk rechecks them without reducing
   f.states["1"].bs = 1000;
   await f.module.buildSelected();
   assert.equal(f.calls.length, 2);
+  assert.equal(f.ui.querySelector("#sgo-parks-operation-bar").value, 2);
+  assert.equal(f.ui.querySelector("#sgo-parks-operation-bar").max, 2);
   assert.equal(f.calls[0].get("sdi"), "100"); assert.equal(f.calls[0].get("bs"), "");
   assert.equal(f.calls[0].get("vyroben"), "-50");
   assert.equal(f.calls[1].get("sdi"), ""); assert.equal(f.calls[1].get("bs"), "500");

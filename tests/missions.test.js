@@ -54,7 +54,8 @@ function setup(t, getDocument, post, initialStorage = []) {
   globalThis.sessionStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, val) => storage.set(key, String(val)), removeItem: key => storage.delete(key) };
   function fakeElement() {
     let text = "";
-    return { children: [], listeners: {}, scrollHeight: 0, scrollTop: 0, clientHeight: 0,
+    return { children: [], listeners: {}, dataset: {}, scrollHeight: 0, scrollTop: 0, clientHeight: 0,
+      removeAttribute(name) { delete this[name]; },
       get textContent() { return text + this.children.map(child => child.textContent).join(""); },
       set textContent(value) { text = value; this.children = []; },
       replaceChildren(...children) { text = ""; this.children = children; },
@@ -548,6 +549,10 @@ test("preparation uses timed healing and random XP only for verified eligible me
   const posts = [];
   const ui = setup(t, docs, async (url, options) => { posts.push({ path: new URL(url).pathname, body: Object.fromEntries(options.body) }); return success(url); });
   await ui.get("#sgo-missions-prepare").listeners.click();
+  assert.equal(ui.get("#sgo-missions-bar").dataset.state, "done");
+  assert.equal(ui.get("#sgo-missions-bar-bar").value, 2);
+  assert.equal(ui.get("#sgo-missions-bar-bar").max, 2);
+  assert.match(ui.get("#sgo-missions-bar-phase").textContent, /2\/2/);
   assert.deepEqual(posts.map(x => x.body), [{ clen_id: "1", typ: "casove" }, { clen_id: "2", random: "1" }]);
   assert.match(posts[0].path, /lecit_clena\.php$/);
   assert.match(posts[1].path, /trenovat_za_xp\.php$/);
@@ -577,6 +582,9 @@ test("stop during an in-flight request prevents the next action", async t => {
     async url => { posts++; await gate; return success(url); });
   const running = ui.get("#sgo-missions-send").listeners.click();
   while (!posts) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ui.get("#sgo-missions-bar").dataset.state, "running");
+  assert.equal(ui.get("#sgo-missions-bar-bar").value, 0);
+  assert.equal(ui.get("#sgo-missions-bar-bar").max, 2);
   assert.ok(ui.storage.has("sgo-missions-pending"));
   assert.equal(ui.get("#sgo-missions-pending").hidden, true, "normal in-flight requests do not show an ambiguous-result warning");
   assert.equal(ui.module.isWorking, true);
@@ -585,5 +593,7 @@ test("stop during an in-flight request prevents the next action", async t => {
   await running;
   assert.equal(posts, 1);
   assert.equal(ui.module.isWorking, false);
+  assert.equal(ui.get("#sgo-missions-bar").dataset.state, "stopped");
+  assert.equal(ui.get("#sgo-missions-bar-bar").value, 1);
   assert.match(ui.get("#sgo-missions-log").textContent, /Zastavené používateľom/);
 });

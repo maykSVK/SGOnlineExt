@@ -143,7 +143,32 @@
     return null;
   }
 
-  const api = { TARGET, clean, normalize, integer, counters, pageText, cooldown, exhausted, pacingDelay, response, attackPage, readRefugeeTargets, quantities, nextAttack };
+  function progressMarkup(id) {
+    return `<div id="${id}" class="sgo-war-repair-progress" hidden>
+      <div class="sgo-war-repair-progress-heading"><span class="sgo-war-repair-spinner" aria-hidden="true"></span>
+      <strong id="${id}-phase"></strong></div>
+      <progress id="${id}-bar" max="1" value="0" aria-label="Priebeh aktuálnej fázy"></progress>
+      <div id="${id}-detail" class="sgo-progress-detail" role="status" aria-live="polite"></div></div>`;
+  }
+
+  function showProgress(container, id, { phase, completed, total, detail = "", state = "running" }) {
+    const panel = container.querySelector(`#${id}`);
+    const bar = container.querySelector(`#${id}-bar`);
+    panel.hidden = false;
+    panel.dataset.state = state;
+    container.querySelector(`#${id}-phase`).textContent =
+      Number.isFinite(total) ? `${phase} · ${completed}/${total}` : phase;
+    bar.hidden = !Number.isFinite(total) && state !== "running";
+    if (Number.isFinite(total)) {
+      bar.max = total || 1;
+      bar.value = completed;
+    } else {
+      bar.removeAttribute("value");
+    }
+    container.querySelector(`#${id}-detail`).textContent = detail;
+  }
+
+  const api = { TARGET, clean, normalize, integer, counters, pageText, cooldown, exhausted, pacingDelay, response, attackPage, readRefugeeTargets, quantities, nextAttack, progressMarkup, showProgress };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SGO = api;
 })(globalThis);

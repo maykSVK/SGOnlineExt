@@ -18,10 +18,12 @@ class Element {
     this.ownerDocument = doc;
     this.children = [];
     this.listeners = {};
+    this.dataset = {};
     this.value = "";
     this.classList = { toggle() {} };
   }
   setAttribute() {}
+  removeAttribute(name) { delete this[name]; }
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
   addEventListener(event, callback) { this.listeners[event] = callback; }

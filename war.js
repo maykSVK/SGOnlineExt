@@ -45,7 +45,7 @@
     return attackFilter(owner, "7");
   }
 
-  async function loadReports(url, owner, postDocument, { spyOnly, now }) {
+  async function loadReports(url, owner, postDocument, { spyOnly, now, onPage = () => {} }) {
     const collected = [];
     const visited = new Set();
     const filter = spyOnly ? spyFilter(owner) : attackFilter(owner);
@@ -66,6 +66,7 @@
       if (!table) throw new Error("Nenašiel sa filtrovaný denník útokov.");
       const entries = spyOnly ? readSpies(doc, owner) : readAttacks(doc, owner);
       collected.push(...entries);
+      onPage(visited.size);
       const older = spyOnly && entries.some(entry => entry.time < now - 86400000);
       const link = [...doc.querySelectorAll("a[href]")].find(a => /^Další\s*»/.test(clean(a.textContent)));
       if (!link || older) break;
@@ -86,8 +87,8 @@
     return loadReports(url, owner, postDocument, { spyOnly: true, now });
   }
 
-  function loadAttacks(url, owner, postDocument) {
-    return loadReports(url, owner, postDocument, { spyOnly: false });
+  function loadAttacks(url, owner, postDocument, onPage) {
+    return loadReports(url, owner, postDocument, { spyOnly: false, onPage });
   }
 
   function randomPlanetName(existing, random = () => {
@@ -341,6 +342,7 @@
       <div class="sgo-watch-heading"><div><span class="sgo-eyebrow">VOJNOVÝ PREHĽAD</span><strong>Vlastná pripravenosť</strong></div><button type="button" id="sgo-war-refresh">Obnoviť</button></div>
       <p class="sgo-note">Obnovenie je ručné. Zaplátať priamo mení planéty a hromadne presúva obyvateľov.</p>
       <div id="sgo-war-status" class="sgo-war-status" role="status">Zatiaľ neobnovené.</div>
+      ${C.progressMarkup("sgo-war-refresh-progress")}
       <section class="sgo-war-card"><strong>Univerzály</strong><div id="sgo-war-army"></div></section>
       <section class="sgo-war-card"><strong>Obrana planét</strong><div id="sgo-war-defense-summary"></div>
         <p class="sgo-note">Premenuje vybrané planéty, dostavia mestá, naplní všetky planéty z vlastných ponúk a postaví chýbajúcu obranu; podľa potreby búra výrobne.</p>
@@ -645,9 +647,14 @@
       $("#sgo-war-refresh").disabled = true;
       render();
       status("Načítavam armádu, planéty a denník útokov…");
+      let completed = 0;
+      const progress = (detail, state = "running", total = 4) => C.showProgress(container, "sgo-war-refresh-progress",
+        { phase: "Obnovenie vojny", completed, total, detail, state });
+      progress("Overujem hráča.");
       try {
         if (!await ready) throw new Error("Nastavenia obrany sa nepodarilo načítať; obnov stránku.");
         const nextOwner = readOwner(await getDocument(gameUrl({ page: "prehled" })));
+        completed = 1; progress("Kontrolujem armádu.");
         let nextArmy = null;
         let nextArmyError = "";
         try {
@@ -657,6 +664,7 @@
           nextArmyError = error.message;
           log(`Vojna: kontrola armády preskočená: ${nextArmyError}`, "error");
         }
+        completed = 2; progress("Načítavam planéty.");
         const planetDoc = await getDocument(gameUrl({ page: "planety" }));
         const nextPlanets = readPlanets(planetDoc, undefined, targets);
         renameHistory = await withRenameLock(async () => {
@@ -670,7 +678,9 @@
           return storedHistory;
         });
         historyReady = true;
-        const nextAttacks = await loadAttacks(gameUrl({ page: "jednotky" }), nextOwner, postDocument);
+        completed = 3; progress("Načítavam denník útokov.", "running", null);
+        const nextAttacks = await loadAttacks(gameUrl({ page: "jednotky" }), nextOwner, postDocument,
+          count => progress(`Prejdených stránok denníka: ${count}.`, "running", null));
         const current = recentSpies(nextAttacks.filter(entry => /\binformace\b/i.test(entry.result)));
         const previous = await storage.get(SPY_KEY) || [];
         const cutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -703,7 +713,9 @@
         const fresh = newSpyIds.size;
         status(`Obnovené ${new Date(lastUpdated).toLocaleTimeString("sk-SK")}${fresh ? ` · ${fresh} nová špionáž` : ""}${armyError ? " · kontrola armády preskočená" : ""}.`);
         log(`Vojna: prehľad obnovený; ${planets.length} planét, ${attacks.length} útokov na teba, ${fresh} nových špionáží.`);
+        completed = 4; progress(`Načítaných útokov: ${attacks.length}.`, "done");
       } catch (error) {
+        progress(error.message, "error");
         status(`Obnovenie zlyhalo: ${error.message}`, true);
         log(`Vojna: obnovenie zlyhalo: ${error.message}`, "error");
       } finally {

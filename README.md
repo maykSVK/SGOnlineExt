@@ -42,6 +42,12 @@ pouzi instalaciu v beznom prehliadaci.
 
 ## Pouzitie
 
+Dlhsie nacitania, kontroly a hromadne operacie zobrazuju aktualnu fazu,
+priebeh a pripadne chyby. Pri znamom pocte poloziek ukazovatel udava
+spracovany pocet z celkoveho poctu; pri strankovani, sledovani NN a inych
+operaciach s neznamou dlzkou zobrazuje priebezny stav bez odhadovaneho percenta.
+Zastavenie nevrati akcie, ktore uz boli odoslane.
+
 ### Prehlad na hlavnom paneli
 
 Pat kompaktnych riadkov hore na hlavnom prehlade zobrazuje denny bonus, Hernu,
