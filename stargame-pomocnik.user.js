@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         StarGame pomocnik
 // @namespace    https://github.com/maykSVK/SGOnlineExt
-// @version      0.8.0
+// @version      0.8.1
 // @description  StarGame helper for army, planet readiness and other game features.
 // @homepageURL  https://github.com/maykSVK/SGOnlineExt
 // @match        https://stargame-online.cz/www/game.php*
@@ -4106,13 +4106,19 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
             details.append(note);
           }
         }
+        const cities = latest.get("cities");
+        if (cities) {
+          const cityCount = container.ownerDocument.createElement("span"); cityCount.className = "sgo-intel-planet-cities";
+          cityCount.textContent = `Mestá: ${cities.value} · zistené ${new Date(cities.time).toLocaleString("sk-SK")}`;
+          details.append(cityCount);
+        }
         card.append(image, details); overview.append(card);
       }
       if (!latest.size) {
         const note = container.ownerDocument.createElement("p"); note.className = "sgo-note"; note.textContent = "Zatiaľ nemáme uložené úspešné zistenia pre túto planétu."; findings.append(note);
       }
       for (const report of latest.values()) {
-        if (report.field === "type") continue;
+        if (report.field === "type" || report.field === "cities") continue;
         const line = container.ownerDocument.createElement("div"); line.className = "sgo-intel-finding";
         const content = container.ownerDocument.createElement("div"); content.className = "sgo-intel-finding-content";
         const title = container.ownerDocument.createElement("strong"); title.textContent = `${fieldFor(report.field)[1]} · ${report.label}: ${report.value}`;
@@ -4128,6 +4134,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
       }
       for (const item of known) {
         const typeReport = item.fields.get("type");
+        const citiesReport = item.fields.get("cities");
         const row = container.ownerDocument.createElement("div"); row.className = "sgo-intel-type-row";
         const image = container.ownerDocument.createElement("span");
         if (validPlanetSprite(typeReport?.planetSprite)) {
@@ -4142,8 +4149,13 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         const type = container.ownerDocument.createElement("span"); type.textContent = typeReport?.value || "Typ neznámy";
         const date = container.ownerDocument.createElement("small"); date.textContent = typeReport ? `Zistené: ${new Date(typeReport.time).toLocaleString("sk-SK")}` : "";
         text.append(name, type, date); row.append(image, text);
+        if (citiesReport) {
+          const cities = container.ownerDocument.createElement("span"); cities.className = "sgo-intel-type-cities";
+          cities.textContent = `Mestá: ${citiesReport.value} · zistené ${new Date(citiesReport.time).toLocaleString("sk-SK")}`;
+          text.append(cities);
+        }
         for (const report of item.fields.values()) {
-          if (report.field === "type") continue;
+          if (report.field === "type" || report.field === "cities") continue;
           const finding = container.ownerDocument.createElement("small");
           finding.textContent = `${fieldFor(report.field)[1]}: ${report.value} · ${new Date(report.time).toLocaleString("sk-SK")}`;
           text.append(finding);

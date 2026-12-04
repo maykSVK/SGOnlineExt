@@ -326,6 +326,45 @@ test("loading searches recon pages and displays all verified fields including un
   assert.equal(state.posts, 0);
 });
 
+test("recon city counts show the latest successful finding next to the planet type and survive reopening", async t => {
+  const saved = (field, value, time, extra = {}) => ({ ...request, field, value, time, outcome: "success",
+    label: field === "cities" ? "Města" : "Typ planety", losses: 0, ...extra });
+  const reports = [saved("type", "Les", 100), saved("cities", "42", 200), saved("cities", "0", 300),
+    saved("cities", "", 400, { outcome: "failure" }), saved("cities", "99", 500, { owner: "other" }),
+    saved("cities", "88", 600, { target: "Someone" }), saved("cities", "77", 700, { planet: "Other" })];
+  const { api, state, get } = fixture(t, new Map([[I.KEY, { pending: null, reports }]]));
+  state.options = ["Planet", "Other"];
+  state.archived = [archivedSpy({ planet: "Planet", id: "987", sent: 400, label: "Města", value: "25" })];
+  await api.initialized;
+  get("target").value = "Jared"; await api.load();
+  const planet = get("types").children.find(row => row.children[1].children[0].textContent === "Planet");
+  assert.equal(planet.children[1].children[1].textContent, "Les");
+  const cities = planet.children[1].children.filter(item => item.className === "sgo-intel-type-cities");
+  assert.equal(cities.length, 1);
+  assert.match(cities[0].textContent, /^Mestá: 25 · zistené /);
+  assert.ok(state.saved.get(I.KEY).reports.some(report => report.field === "cities" && report.reportId === "987"));
+  const selected = get("planet-overview").children[0].children[1];
+  assert.match(selected.children.find(item => item.className === "sgo-intel-planet-cities").textContent, /^Mestá: 25 · zistené /);
+  const next = fixture(t, state.saved); await next.api.initialized;
+  const restored = next.get("types").children.find(row => row.children[1].children[0].textContent === "Planet");
+  assert.match(restored.children[1].children.find(item => item.className === "sgo-intel-type-cities").textContent, /^Mestá: 25/);
+});
+
+test("city findings distinguish zero and unknown, independently of planet type", async t => {
+  const city = { ...request, field: "cities", outcome: "success", label: "Města", value: "0", losses: 0 };
+  const type = { ...request, planet: "Other", field: "type", outcome: "success", label: "Typ", value: "Les", losses: 0 };
+  const { api, state, get } = fixture(t, new Map([[I.KEY, { pending: null, reports: [city, type] }]]));
+  state.options = ["Planet", "Other"];
+  await api.initialized;
+  get("target").value = "Jared"; await api.load();
+  const planet = get("types").children.find(row => row.children[1].children[0].textContent === "Planet");
+  assert.equal(planet.children[1].children[1].textContent, "Typ neznámy");
+  assert.match(planet.children[1].children.find(item => item.className === "sgo-intel-type-cities").textContent, /^Mestá: 0 ·/);
+  const other = get("types").children.find(row => row.children[1].children[0].textContent === "Other");
+  assert.ok(!other.children[1].children.some(item => item.className === "sgo-intel-type-cities"));
+  assert.equal(I.readSpyReports({ querySelectorAll: () => [archivedSpy({ sent: 300, label: "Města", value: "12" })] }, "mayk", "Jared")[0].field, "cities");
+});
+
 test("recon batches are bounded, resumable and keep findings when next batch fails", async t => {
   const { api, state, get } = fixture(t);
   state.options = ["Planet", "Other"];
