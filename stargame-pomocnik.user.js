@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         StarGame pomocnik
 // @namespace    https://github.com/maykSVK/SGOnlineExt
-// @version      0.7.17
+// @version      0.7.18
 // @description  StarGame helper for army, planet readiness and other game features.
 // @homepageURL  https://github.com/maykSVK/SGOnlineExt
 // @match        https://stargame-online.cz/www/game.php*
@@ -3812,6 +3812,11 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     return { reports: reports.sort((a, b) => a.time - b.time), changed };
   }
 
+  function relevantReports(reports, owner, target, planets) {
+    const names = new Set(planets.map(planet => planet.value));
+    return reports.filter(report => report.owner !== owner || report.target !== target || names.has(report.planet));
+  }
+
   function knownPlanetTypes(reports, owner, target) {
     const latest = new Map();
     for (const report of reports) {
@@ -3910,7 +3915,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     const reconUrl = () => url({ page: "jednotky", akce: "rozvedka" });
     let owner = "", target = "", planets = [], state = { pending: null, reports: [] }, busy = false, ready = false;
     let recent = [], units = [], snapshot = null, snapshotWrites = Promise.resolve();
-    let reconNext = null, reconVisited = new Set(), reconPages = 0;
+    let reconNext = null, reconVisited = new Set(), reconPages = 0, reconPlanetsVerified = false;
     let spyResult = null;
     const select = $("#sgo-intel-field");
     for (const [id, label, count] of FIELDS) {
@@ -4110,20 +4115,28 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         const doc = await getDocument(spyUrl(name));
         const entry = C.attackPage(doc, "7", spyUrl(name), name);
         if (entry.available && entry.target !== name) throw new Error("Hra nepotvrdila vybraného hráča.");
+        const verifiedPlanets = entry.available && entry.target === name && entry.planets.length > 0 &&
+          entry.planets.every(item => item.value && item.label) &&
+          new Set(entry.planets.map(item => item.value)).size === entry.planets.length;
         const scan = await scanRecon(reconUrl(), new Set(), currentOwner, name);
         const unitDoc = await getDocument(url({ page: "jednotky", akce: "jednotky" }));
         const nextUnits = readUnits(unitDoc);
         if (!nextUnits.length) throw new Error("Nepodarilo sa prečítať vlastné jednotky.");
         let saved;
-        const imported = scan.imported;
+        const imported = verifiedPlanets ? relevantReports(scan.imported, currentOwner, name, entry.planets) : scan.imported;
+        let removed = 0;
         await W.withRenameLock(async () => {
           saved = readState(await storage.get(KEY));
-          const merged = mergeReports(saved.reports, imported);
-          if (merged.changed) {
+          const current = verifiedPlanets ? relevantReports(saved.reports, currentOwner, name, entry.planets) : saved.reports;
+          removed = saved.reports.length - current.length;
+          const merged = mergeReports(current, imported);
+          if (merged.changed || removed) {
             saved = { ...saved, reports: merged.reports };
             await storage.set(KEY, saved);
           }
         });
+        if (verifiedPlanets) log(`Vojnový prieskum: odstránených ${removed} zastaraných zistení pre ${name}; planéty už nie sú v aktuálnom zozname.`);
+        else log(`Vojnový prieskum: čistenie zistení pre ${name} nebolo možné, aktuálny zoznam planét nie je overený.`);
         const previous = snapshot?.owner === currentOwner && snapshot.target === name ? snapshot : null;
         const nextPlanets = entry.planets.length ? entry.planets : previous?.planets || [];
         const next = {
@@ -4137,11 +4150,12 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         await storage.set(SNAPSHOT_KEY, next);
         snapshot = next; owner = currentOwner; target = name; planets = next.planets; state = saved;
         reconNext = scan.next; reconVisited = scan.seen; reconPages = scan.pages;
+        reconPlanetsVerified = verifiedPlanets;
         recent = next.recent; units = next.units;
         populatePlanets(next.planet);
         status(entry.available
-          ? `${target} · ${planets.length} planét · sondy ${entry.fields.find(f => f.name === "pocet_druzic").available} · špionáže ${entry.remaining ?? "?"}/${entry.maximum ?? "?"}.`
-          : `Prehľad načítaný, ale špionáž teraz nie je dostupná: ${entry.status.kind === "cooldown" ? entry.status.message : entry.reason.slice(0, 250)}${previous && !entry.planets.length ? " Zoznam planét je zo staršieho načítania." : ""}`, !entry.available);
+          ? `${target} · ${planets.length} planét · sondy ${entry.fields.find(f => f.name === "pocet_druzic")?.available ?? "?"} · špionáže ${entry.remaining ?? "?"}/${entry.maximum ?? "?"}.${verifiedPlanets ? "" : " Aktuálny zoznam planét nie je overený; zistenia sa nečistili."}`
+          : `Prehľad načítaný, ale špionáž teraz nie je dostupná: ${entry.status.kind === "cooldown" ? entry.status.message : entry.reason.slice(0, 250)}${previous && !entry.planets.length ? " Zoznam planét je zo staršieho načítania." : ""} Aktuálny zoznam planét nie je overený; zistenia sa nečistili.`, !entry.available);
       } catch (error) {
         status(`Načítanie zlyhalo: ${error.message}`, true); log(`Vojnový prieskum: ${error.message}`, "error");
       } finally { busy = false; render(); }
@@ -4222,7 +4236,8 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
         const scan = await scanRecon(reconNext, reconVisited, owner, target);
         await W.withRenameLock(async () => {
           const saved = readState(await storage.get(KEY));
-          const merged = mergeReports(saved.reports, scan.imported);
+          const imported = reconPlanetsVerified ? relevantReports(scan.imported, owner, target, planets) : scan.imported;
+          const merged = mergeReports(saved.reports, imported);
           if (merged.changed) await storage.set(KEY, { ...saved, reports: merged.reports });
           state = { ...saved, reports: merged.reports };
         });
@@ -4262,7 +4277,7 @@ GM_addStyle("#sgo-addon {\n  all: initial;\n  box-sizing: border-box;\n  --sgo-t
     });
     $("#sgo-intel-target").addEventListener("input", () => {
       if (clean($("#sgo-intel-target").value) !== target) {
-        target = ""; planets = []; recent = []; reconNext = null; reconVisited = new Set(); reconPages = 0;
+        target = ""; planets = []; recent = []; reconNext = null; reconVisited = new Set(); reconPages = 0; reconPlanetsVerified = false;
         $("#sgo-intel-planet").replaceChildren();
         status("Zadaj presné meno hráča a načítaj jeho planéty.");
       }

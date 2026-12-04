@@ -182,6 +182,7 @@ function fixture(t, saved = new Map(), owner = "mayk") {
   };
   const api = I.mount(container, {
     storage: { get: async key => state.saved.get(key), set: async (key, value) => {
+      if (state.failJournal && key === I.KEY) throw new Error("Cannot save journal");
       if (state.failPending && value.pending) throw new Error("Cannot save pending");
       if (state.failDone && key === I.KEY && !value.pending && value.reports.length) throw new Error("Cannot save result");
       state.saved.set(key, structuredClone(value));
@@ -326,6 +327,7 @@ test("loading searches recon pages and displays all verified fields including un
 
 test("recon batches are bounded, resumable and keep findings when next batch fails", async t => {
   const { api, state, get } = fixture(t);
+  state.options = ["Planet", "Other"];
   state.pages = { 1: [archivedSpy({ id: "1", planet: "Planet" })], 21: [archivedSpy({ id: "21", planet: "Other" })] };
   state.pageCount = 21;
   await api.initialized;
@@ -400,9 +402,8 @@ test("known type overview shows latest verified findings for the selected player
   await api.initialized;
   get("target").value = "Jared"; await api.load();
   const rows = get("types").children;
-  assert.equal(rows.length, 3);
-  const lost = rows.find(row => row.children[1].children[0].textContent === "Lost");
-  assert.equal(lost.children[2].textContent, "Nie je v načítanom zozname");
+  assert.equal(rows.length, 2);
+  assert.ok(!rows.some(row => row.children[1].children[0].textContent === "Lost"));
   const planet = rows.find(row => row.children[1].children[0].textContent === "Planet");
   assert.equal(planet.children[1].children[1].textContent, "Vrak lodi");
   assert.equal(planet.children[0].style.backgroundPosition, "0 -600px");
@@ -416,7 +417,59 @@ test("known type overview shows latest verified findings for the selected player
   assert.equal(get("planet-overview").scrolled, true);
   assert.equal(state.posts, 0);
   const next = fixture(t, state.saved); await next.api.initialized;
-  assert.equal(next.get("types").children.length, 3);
+  assert.equal(next.get("types").children.length, 2);
+});
+
+test("refresh prunes only the current owner's obsolete findings and never reimports them from later recon pages", async t => {
+  const entry = (planet, extra = {}) => ({ ...request, planet, outcome: "success", label: "Univerzál", value: "1", losses: 0, ...extra });
+  const pending = { ...request };
+  const reports = [entry("Planet"), entry("Lost"), entry("Lost", { outcome: "failure" }),
+    entry("Lost", { owner: "other" }), entry("Lost", { target: "Someone" })];
+  const { api, state, get } = fixture(t, new Map([[I.KEY, { pending, reports }]]));
+  state.pageCount = 21;
+  state.pages = { 1: [archivedSpy({ planet: "Lost", id: "1" })],
+    21: [archivedSpy({ planet: "Lost", id: "21" }), archivedSpy({ planet: "Planet", id: "22" })] };
+  await api.initialized;
+  get("target").value = "Jared"; await api.load();
+  const initial = state.saved.get(I.KEY);
+  assert.deepEqual(initial.pending, pending);
+  assert.deepEqual(initial.reports.map(r => [r.owner, r.target, r.planet]),
+    [["mayk", "Jared", "Planet"], ["other", "Jared", "Lost"], ["mayk", "Someone", "Lost"]]);
+  await get("scan-more").listeners.click();
+  const after = state.saved.get(I.KEY);
+  assert.ok(after.reports.some(r => r.reportId === "22"));
+  assert.ok(!after.reports.some(r => r.reportId === "21"));
+  assert.deepEqual(after.pending, pending);
+});
+
+test("unavailable or failed refresh never deletes findings based on missing or stale planet lists", async t => {
+  const report = { ...request, planet: "Lost", outcome: "success", label: "Univerzál", value: "1", losses: 0 };
+  const { api, state, get } = fixture(t, new Map([[I.KEY, { pending: null, reports: [report] }]]));
+  await api.initialized;
+  get("target").value = "Jared";
+  state.unavailable = true;
+  await api.load();
+  assert.deepEqual(state.saved.get(I.KEY).reports, [report]);
+  assert.match(get("status").textContent, /zistenia sa nečistili/);
+  state.unavailable = false;
+  state.options = [];
+  await api.load();
+  assert.deepEqual(state.saved.get(I.KEY).reports, [report]);
+  assert.match(get("status").textContent, /zistenia sa nečistili/);
+  state.options = ["Planet"];
+  state.reconFail = 1;
+  await api.load();
+  assert.deepEqual(state.saved.get(I.KEY).reports, [report]);
+});
+
+test("a failed journal write reports the error and does not delete findings", async t => {
+  const report = { ...request, planet: "Lost", outcome: "success", label: "Univerzál", value: "1", losses: 0 };
+  const { api, state, get } = fixture(t, new Map([[I.KEY, { pending: null, reports: [report] }]]));
+  await api.initialized;
+  state.failJournal = true;
+  get("target").value = "Jared"; await api.load();
+  assert.deepEqual(state.saved.get(I.KEY).reports, [report]);
+  assert.match(get("status").textContent, /Načítanie zlyhalo: Cannot save journal/);
 });
 
 test("old type findings with no saved image show the value and recovery guidance", async t => {
