@@ -141,13 +141,15 @@ Starsie zistenia bez obrazka ho mozu
 doplnit pri nacitani hraca, ak je povodny report na nacitanej stranke
 Rozviedky. Bez dostupneho obrazka zostava zobrazeny iba text.
 Karta **Preskumane planety** zobrazuje pre vybraneho hraca posledne ulozene
-vlastne zistenia kazdej planety s casom a dostupnym obrazkom, aj ked typ nie je znamy.
+vlastne zistenia planet v nacitanom zozname s casom a dostupnym obrazkom, aj ked typ nie je znamy.
 Ak bol zisteny pocet miest, zobrazi sa pri planete spolu s casom posledneho
 uspesneho zistenia; neznama hodnota sa nevydava za nulu.
 Pri uspesnom nacitani aktualneho zoznamu sa lokalne zistenia vybraneho hraca
 pre planety, ktore v nom uz nie su, odstrania. Zistenia inych hracov a neisty
 odoslany utok zostanu zachovane. Ak aktualny zoznam nie je overeny alebo sa
-nacitanie nepodari, nic sa nemaze. Dalsie stranky Rozviedky neobnovia odstranene
+nacitanie nepodari, nic sa nemaze; zistenia mimo posledneho nacitaneho zoznamu
+sa vsak nezobrazuju. Starsi zoznam nemusi zodpovedat aktualnemu stavu.
+Dalsie stranky Rozviedky neobnovia odstranene
 zistenia, pokial bola aktualna prislusnost planet overena.
 Pri nacitani hraca sa automaticky prehlada najviac 20 stranok Rozviedky
 (s odstupom 750 ms) a importuju sa overene vlastne uspesne spionaze.

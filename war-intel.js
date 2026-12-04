@@ -294,7 +294,7 @@
         </div>
         <p class="sgo-note">Vlastné špionáže z načítaných stránok Rozviedky a odoslania z doplnku. Staré údaje môžu byť neaktuálne; neznáme nie je nula.</p><div id="sgo-intel-findings"></div></section>
       <section class="sgo-war-card sgo-war-card-types"><strong>Preskúmané planéty</strong>
-        <p class="sgo-note">Posledné vlastné úspešné zistenia ku každej planéte. Údaje môžu byť neaktuálne, neznáme neznamená nulu.</p>
+        <p class="sgo-note">Posledné vlastné úspešné zistenia pre planéty v načítanom zozname. Údaje môžu byť neaktuálne, neznáme neznamená nulu.</p>
         <p class="sgo-note" id="sgo-intel-scan-status"></p>
         <button type="button" id="sgo-intel-scan-more" hidden>Načítať ďalšie stránky Rozviedky</button>
         <div id="sgo-intel-types"></div>
@@ -417,10 +417,11 @@
         content.append(title, date); line.append(content); findings.append(line);
       }
       const types = $("#sgo-intel-types"); types.replaceChildren();
-      const known = owner && target ? knownPlanets(state.reports, owner, target) : [];
+      const currentNames = new Set(planets.map(planet => planet.value));
+      const known = owner && target ? knownPlanets(state.reports, owner, target).filter(item => currentNames.has(item.planet)) : [];
       if (!known.length) {
         const note = container.ownerDocument.createElement("p"); note.className = "sgo-note";
-        note.textContent = target ? "Pre tohto hráča zatiaľ nemáme uložené zistenia o planétach." : "Najprv načítaj hráča.";
+        note.textContent = target ? "Pre planéty v načítanom zozname zatiaľ nemáme uložené zistenia." : "Najprv načítaj hráča.";
         types.append(note);
       }
       for (const item of known) {
@@ -451,21 +452,15 @@
           finding.textContent = `${fieldFor(report.field)[1]}: ${report.value} · ${new Date(report.time).toLocaleString("sk-SK")}`;
           text.append(finding);
         }
-        if (planets.some(planet => planet.value === item.planet)) {
-          const button = container.ownerDocument.createElement("button"); button.type = "button";
-          button.textContent = "Vybrať"; button.disabled = busy; button.setAttribute("aria-label", `Vybrať planétu ${item.planet}`);
-          button.addEventListener("click", () => {
-            if (busy) return;
-            $("#sgo-intel-planet").value = item.planet;
-            saveSelection(); render();
-            $("#sgo-intel-planet-overview").scrollIntoView({ behavior: "smooth", block: "nearest" });
-          });
-          row.append(button);
-        } else {
-          const unavailable = container.ownerDocument.createElement("small");
-          unavailable.className = "sgo-intel-type-unavailable"; unavailable.textContent = "Nie je v načítanom zozname";
-          row.append(unavailable);
-        }
+        const button = container.ownerDocument.createElement("button"); button.type = "button";
+        button.textContent = "Vybrať"; button.disabled = busy; button.setAttribute("aria-label", `Vybrať planétu ${item.planet}`);
+        button.addEventListener("click", () => {
+          if (busy) return;
+          $("#sgo-intel-planet").value = item.planet;
+          saveSelection(); render();
+          $("#sgo-intel-planet-overview").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        });
+        row.append(button);
         types.append(row);
       }
       const unitList = $("#sgo-intel-units"); unitList.replaceChildren();
@@ -548,13 +543,13 @@
         if (verifiedPlanets) log(`Vojnový prieskum: odstránených ${removed} zastaraných zistení pre ${name}; planéty už nie sú v aktuálnom zozname.`);
         else log(`Vojnový prieskum: čistenie zistení pre ${name} nebolo možné, aktuálny zoznam planét nie je overený.`);
         const previous = snapshot?.owner === currentOwner && snapshot.target === name ? snapshot : null;
-        const nextPlanets = entry.planets.length ? entry.planets : previous?.planets || [];
+        const nextPlanets = verifiedPlanets ? entry.planets : previous?.planets || [];
         const next = {
           owner: currentOwner, target: name, planets: nextPlanets,
           planet: nextPlanets.some(item => item.value === previous?.planet) ? previous.planet : nextPlanets[0]?.value || "",
           field: select.value, attackType: $("#sgo-intel-attack-type").value,
           recent: scan.recent, units: nextUnits, time: Date.now(),
-          planetsTime: entry.planets.length ? Date.now() : previous?.planetsTime || Date.now()
+          planetsTime: verifiedPlanets ? Date.now() : previous?.planetsTime || Date.now()
         };
         await snapshotWrites;
         await storage.set(SNAPSHOT_KEY, next);
@@ -565,8 +560,8 @@
         populatePlanets(next.planet);
         C.showProgress(container, "sgo-intel-progress", { phase: "Načítanie dokončené", completed: scan.pages, total: scan.pages, detail: `Prejdených stránok Rozviedky: ${scan.pages}.`, state: "done" });
         status(entry.available
-          ? `${target} · ${planets.length} planét · sondy ${entry.fields.find(f => f.name === "pocet_druzic")?.available ?? "?"} · špionáže ${entry.remaining ?? "?"}/${entry.maximum ?? "?"}.${verifiedPlanets ? "" : " Aktuálny zoznam planét nie je overený; zistenia sa nečistili."}`
-          : `Prehľad načítaný, ale špionáž teraz nie je dostupná: ${entry.status.kind === "cooldown" ? entry.status.message : entry.reason.slice(0, 250)}${previous && !entry.planets.length ? " Zoznam planét je zo staršieho načítania." : ""} Aktuálny zoznam planét nie je overený; zistenia sa nečistili.`, !entry.available);
+          ? `${target} · ${planets.length} planét · sondy ${entry.fields.find(f => f.name === "pocet_druzic")?.available ?? "?"} · špionáže ${entry.remaining ?? "?"}/${entry.maximum ?? "?"}.${verifiedPlanets ? "" : `${previous ? " Zoznam planét je zo staršieho načítania." : ""} Aktuálny zoznam planét nie je overený; zistenia sa nečistili.`}`
+          : `Prehľad načítaný, ale špionáž teraz nie je dostupná: ${entry.status.kind === "cooldown" ? entry.status.message : entry.reason.slice(0, 250)}${previous ? " Zoznam planét je zo staršieho načítania." : ""} Aktuálny zoznam planét nie je overený; zistenia sa nečistili.`, !entry.available);
       } catch (error) {
         C.showProgress(container, "sgo-intel-progress", { phase: "Načítanie prerušené", completed: 0, total: null, detail: error.message, state: "error" });
         status(`Načítanie zlyhalo: ${error.message}`, true); log(`Vojnový prieskum: ${error.message}`, "error");
@@ -664,7 +659,7 @@
         });
         reconNext = scan.next; reconVisited = scan.seen; reconPages += scan.pages;
         C.showProgress(container, "sgo-intel-progress", { phase: "Dávka Rozviedky dokončená", completed: scan.pages, total: scan.pages, detail: `Prejdených stránok spolu: ${reconPages}.`, state: "done" });
-        status(`Prehľadaných ${reconPages} stránok Rozviedky.${reconNext ? " Ďalšie stránky môžeš načítať tlačidlom." : " Dostupný archív je prejdený."}`);
+        status(`Prehľadaných ${reconPages} stránok Rozviedky.${reconNext ? " Ďalšie stránky môžeš načítať tlačidlom." : " Dostupný archív je prejdený."}${reconPlanetsVerified ? "" : " Aktuálny zoznam planét nie je overený; zistenia sa nečistili."}`);
         log(`Vojnový prieskum: prehľadaných ${reconPages} stránok Rozviedky pre ${target}.`);
       } catch (error) {
         C.showProgress(container, "sgo-intel-progress", { phase: "Prehľadávanie prerušené", completed: 0, total: null, detail: error.message, state: "error" });

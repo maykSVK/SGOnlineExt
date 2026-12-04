@@ -506,6 +506,46 @@ test("unavailable or failed refresh never deletes findings based on missing or s
   assert.deepEqual(state.saved.get(I.KEY).reports, [report]);
 });
 
+test("stale snapshots hide planets outside the loaded list without deleting their reports", async t => {
+  const first = fixture(t);
+  await first.api.initialized;
+  first.get("target").value = "Jared"; await first.api.load();
+  const report = (planet, time = 1000) => ({ ...request, planet, time, field: "type",
+    outcome: "success", label: "Typ", value: "Les", losses: 0 });
+  const saved = { pending: null, reports: [report("Planet"), report("Lost")] };
+  first.state.saved.set(I.KEY, saved);
+  const next = fixture(t, first.state.saved);
+  await next.api.initialized;
+  assert.deepEqual(next.get("types").children.map(row => row.children[1].children[0].textContent), ["Planet"]);
+  next.state.unavailable = true;
+  next.state.pages = { 1: [archivedSpy({ planet: "Lost", id: "1" })], 21: [archivedSpy({ planet: "Lost", id: "21" })] };
+  next.state.pageCount = 21;
+  await next.api.load();
+  assert.deepEqual(next.get("types").children.map(row => row.children[1].children[0].textContent), ["Planet"]);
+  assert.ok(next.state.saved.get(I.KEY).reports.some(item => item.planet === "Lost"));
+  await next.get("scan-more").listeners.click();
+  assert.deepEqual(next.get("types").children.map(row => row.children[1].children[0].textContent), ["Planet"]);
+  assert.match(next.get("status").textContent, /zistenia sa nečistili/);
+  next.state.unavailable = false;
+  await next.api.load();
+  assert.ok(!next.state.saved.get(I.KEY).reports.some(item => item.planet === "Lost"));
+  assert.deepEqual(next.get("types").children.map(row => row.children[1].children[0].textContent), ["Planet"]);
+});
+
+test("an invalid new planet list does not replace a previously verified snapshot", async t => {
+  const f = fixture(t);
+  await f.api.initialized;
+  f.get("target").value = "Jared"; await f.api.load();
+  const old = f.state.saved.get(I.SNAPSHOT_KEY);
+  f.state.options = ["", "Other"];
+  await f.api.load();
+  const current = f.state.saved.get(I.SNAPSHOT_KEY);
+  assert.deepEqual(current.planets, old.planets);
+  assert.equal(current.planetsTime, old.planetsTime);
+  assert.match(f.get("status").textContent, /staršieho načítania/);
+  assert.match(f.get("status").textContent, /zistenia sa nečistili/);
+});
+
 test("a failed journal write reports the error and does not delete findings", async t => {
   const report = { ...request, planet: "Lost", outcome: "success", label: "Univerzál", value: "1", losses: 0 };
   const { api, state, get } = fixture(t, new Map([[I.KEY, { pending: null, reports: [report] }]]));

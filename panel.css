@@ -237,8 +237,7 @@
 #sgo-addon .sgo-intel-type-details { display: grid; flex: 1; min-width: 0; gap: 1px; overflow-wrap: anywhere; font-size: 11px; }
 #sgo-addon .sgo-intel-type-details strong { color: #f0f7ff; }
 #sgo-addon .sgo-intel-type-details span { color: #a4ead8; }
-#sgo-addon .sgo-intel-type-details small, #sgo-addon .sgo-intel-type-unavailable { color: var(--sgo-muted); font-size: 10px; }
-#sgo-addon .sgo-intel-type-unavailable { max-width: 76px; text-align: right; }
+#sgo-addon .sgo-intel-type-details small { color: var(--sgo-muted); font-size: 10px; }
 #sgo-addon .sgo-intel-type-row button { padding: 6px 8px; }
 #sgo-addon #sgo-intel-units p:not(.sgo-note) { margin-top: 7px; padding: 8px 10px; border-radius: 8px; background: #0e1d2c; color: #c8d8e9; }
 #sgo-addon .sgo-intel-finding span, #sgo-addon .sgo-intel-report small { color: var(--sgo-muted); font-size: 10px; }
