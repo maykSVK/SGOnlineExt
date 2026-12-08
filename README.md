@@ -50,6 +50,23 @@ Zastavenie nevrati akcie, ktore uz boli odoslane.
 
 ### Prehlad na hlavnom paneli
 
+#### Sledovanie zoldakov
+
+Tlacidlo **Sledovat** cita ulohu Battle Passu a aktualnu cenu z jednotiek.
+Pred prvou zistenou zmenou ceny kontroluje priblizne kazdych 10–20 sekund,
+potom kazdych 55–65 sekund. Pri cene striktne nizsej ako limit ulohy overi
+stav este raz a nakupi najviac zostavajuci a dostupny pocet. Po potvrdenom
+ciastocnom nakupe zobrazi zelene upozornenie a s dalsim nakupom pocka na
+zmenu pozorovanej ceny. Cena sa moze vymenit aj bez zmeny cisla; v takom
+pripade novy interval nemoze spolahlivo rozpoznat.
+
+Sledovanie funguje len v otvorenej karte; mobilny prehliadac ho moze uspat.
+Zamok brani sucasnemu sledovaniu v kartach jedneho prehliadaca, nie na inych
+zariadeniach. Nespustaj ho na viacerych zariadeniach naraz. Ak sa po odoslani
+nepodari potvrdit narast Battle Passu aj jednotiek, doplnok sa zastavi a
+dalsi nakup zablokuje az do rucnej kontroly a potvrdenia. Stop nevrati
+uz odoslany nakup.
+
 Pat kompaktnych riadkov hore na hlavnom prehlade zobrazuje denny bonus, Hernu,
 posledne hlasenie NN z rasovej posty, stav dobijania Vala Mal Doran a stav
 Odysseana. Zelena znamena OK (alebo na ciele este neda utocit / dobyvat),
@@ -131,6 +148,9 @@ Zistenia z vlastnych spionazi na nacitanych strankach Rozviedky a z novych utoko
 cez addon sa ukladaju lokalne spolu s hracom, planetou a casom. Stare hodnoty
 mozu byt neaktualne; neznama hodnota nie je nula. Pri neistom vysledku sa
 dalsie odoslanie zablokuje az do rucnej kontroly Rozviedky a potvrdenia.
+Ak sa pri spracovani podarilo zachytit chybu, jej dovod sa uklada k neistemu
+vysledku a zobrazi aj po obnoveni stranky. Pri preruseni prehliadaca nemusi
+byt dovod k dispozicii.
 Ak bol vysledok uspesny, po kontrole nacitaj hraca znova: doplnok vie importovat
 zistenie z nacitanych stranok Rozviedky bez opakovania utoku. Nasledne potvrdenim
 **Skontroloval som vysledok** uvolnis blokovany dennik.

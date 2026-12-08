@@ -32,7 +32,8 @@
     if (value == null) return { pending: null, reports: [] };
     if (!value || !Array.isArray(value.reports) || value.reports.length > MAX_REPORTS ||
       !(value.pending === null || (value.pending && ["owner", "target", "planet", "field"].every(k => typeof value.pending[k] === "string" && value.pending[k]) &&
-        fieldFor(value.pending.field) && Number.isFinite(value.pending.time))) ||
+        fieldFor(value.pending.field) && Number.isFinite(value.pending.time) &&
+        (value.pending.error === undefined || typeof value.pending.error === "string"))) ||
       !value.reports.every(r => r && ["owner", "target", "planet", "field", "outcome", "label", "value"].every(k => typeof r[k] === "string") &&
         r.owner && r.target && r.planet && fieldFor(r.field) && ["success", "failure"].includes(r.outcome) &&
         Number.isFinite(r.time) && Number.isSafeInteger(r.losses) && r.losses >= 0 &&
@@ -357,7 +358,7 @@
       }
       if (state.pending) {
         const pending = state.pending;
-        $("#sgo-intel-pending-message").textContent = `Neistý výsledok: ${pending.owner} → ${pending.target}, ${pending.planet}, ${fieldFor(pending.field)[1]} · ${new Date(pending.time).toLocaleString("sk-SK")}. Skontroluj Rozviedku; útok sa sám neopakuje.`;
+        $("#sgo-intel-pending-message").textContent = `Neistý výsledok: ${pending.owner} → ${pending.target}, ${pending.planet}, ${fieldFor(pending.field)[1]} · ${new Date(pending.time).toLocaleString("sk-SK")}. ${pending.error ? `Príčina: ${pending.error}. ` : "Príčina sa nezachovala; stránka mohla byť prerušená. "}Skontroluj Rozviedku; útok sa sám neopakuje.`;
       }
       const findings = $("#sgo-intel-findings");
       findings.replaceChildren();
@@ -616,6 +617,19 @@
           log(`Vojnový prieskum ${request.target}/${request.planet}: ${text}; straty ${report.losses} sond.`);
         });
       } catch (error) {
+        if (sent && state.pending) {
+          try {
+            await W.withRenameLock(async () => {
+              const saved = readState(await storage.get(KEY));
+              if (saved.pending && ["owner", "target", "planet", "field", "time"].every(key => saved.pending[key] === request[key])) {
+                state = { ...saved, pending: { ...saved.pending, error: String(error.message || error) } };
+                await storage.set(KEY, state);
+              }
+            });
+          } catch (storageError) {
+            log(`Vojnový prieskum: príčinu neistého výsledku sa nepodarilo uložiť: ${storageError.message}`, "error");
+          }
+        }
         progress(`${error.message}${sent && state.pending ? " Výsledok je neistý; skontroluj Rozviedku." : ""}`, "error");
         status(`${error.message}${sent && state.pending ? " Výsledok je neistý; skontroluj Rozviedku." : ""}`, true);
         log(`Vojnový prieskum: ${error.message}`, "error");

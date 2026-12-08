@@ -577,6 +577,10 @@ test("lost response persists a pending journal and prevents another POST", async
   await api.send();
   assert.equal(state.saved.get(I.KEY).pending.target, "Jared");
   assert.match(get("status").textContent, /neistý/);
+  assert.match(state.saved.get(I.KEY).pending.error, /offline/i);
+  const reopened = fixture(t, state.saved);
+  await reopened.api.initialized;
+  assert.match(reopened.get("pending-message").textContent, /Príčina:.*offline/i);
   await api.send();
   assert.equal(state.posts, 1);
 });

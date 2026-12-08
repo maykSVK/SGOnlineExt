@@ -41,6 +41,7 @@
       <nav class="sgo-navigation" aria-label="Funkcie rozšírenia"><button type="button" id="sgo-back" hidden>&larr; Všetky funkcie</button><span id="sgo-feature-name">Prehľad funkcií</span></nav>
       <section id="sgo-home">
         <section id="sgo-guardian-feature" aria-label="Prehľad"></section>
+        <section id="sgo-mercenary-feature" aria-label="Sledovanie žoldákov"></section>
         <div class="sgo-feature-grid">
         <button type="button" class="sgo-feature-card" id="sgo-open-attacks" title="Typy útokov, jednotky, cooldown a denník"><span class="sgo-feature-icon">01</span><span><strong>Útok na RR</strong></span></button>
         <button type="button" class="sgo-feature-card" id="sgo-open-population" title="Výpočet a predvyplnenie výroben na planétach"><span class="sgo-feature-icon">02</span><span><strong>Ideálne zaľudnenie</strong></span></button>
@@ -149,6 +150,7 @@
   let guardian;
   let rename;
   let missions;
+  let mercenaries;
   function showFeature(feature, save = true) {
     const selected = ["attacks", "population", "sectors", "war", "parks", "rename", "missions"].includes(feature) ? feature : "home";
     root.dataset.feature = selected;
@@ -412,7 +414,7 @@
     finally { targetsLoading = false; }
   }
   async function discover() {
-    if (busy || run?.active || parks?.isWorking || intel?.isWorking || missions?.isWorking) return;
+    if (busy || run?.active || parks?.isWorking || intel?.isWorking || missions?.isWorking || mercenaries?.isWorking) return;
     const ownOperation = ++operation;
     busy = true; controls(); status("Načítavam jednotky a limity zo stránky...");
     let completed = 0, total = null;
@@ -620,7 +622,7 @@
   $("#sgo-load").addEventListener("click", discover);
   $("#sgo-start").addEventListener("click", () => {
     try {
-      if (parks?.isWorking || rename?.isWorking || war?.isWorking || intel?.isWorking || missions?.isWorking) throw new Error("Najprv dokonči prebiehajúcu operáciu.");
+      if (parks?.isWorking || rename?.isWorking || war?.isWorking || intel?.isWorking || missions?.isWorking || mercenaries?.isWorking) throw new Error("Najprv dokonči prebiehajúcu operáciu.");
       const requested = catalog.filter(e => data.plans[e.id]?.enabled);
       if (!requested.length) throw new Error("Vyber aspon jeden typ utoku.");
       const depleted = requested.filter(e => e.remaining === 0 || e.status.kind === "exhausted");
@@ -666,11 +668,11 @@
   $("#sgo-back").addEventListener("click", () => showFeature("home"));
   $("#sgo-open-attacks").addEventListener("click", () => showFeature("attacks"));
   $("#sgo-open-population").addEventListener("click", () => showFeature("population"));
-  population = globalThis.SGOPopulation.mount($("#sgo-population-feature"), { getDocument, log, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !war?.isWorking && !intel?.isWorking && !missions?.isWorking, revealGame });
+  population = globalThis.SGOPopulation.mount($("#sgo-population-feature"), { getDocument, log, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !war?.isWorking && !intel?.isWorking && !missions?.isWorking && !mercenaries?.isWorking, revealGame });
   $("#sgo-open-parks").addEventListener("click", () => showFeature("parks"));
   parks = globalThis.SGOParks.mount($("#sgo-parks-feature"), {
     getDocument, postDocument: (url, body, options) => getDocument(url, { ...options, method: "POST", body }),
-    storage, log, canEdit: () => !run?.active && !busy && !rename?.isWorking && !war?.isWorking && !intel?.isWorking && !missions?.isWorking, revealGame,
+    storage, log, canEdit: () => !run?.active && !busy && !rename?.isWorking && !war?.isWorking && !intel?.isWorking && !missions?.isWorking && !mercenaries?.isWorking, revealGame,
     navigate: async url => { await flushWrites(); location.assign(url); }
   });
   $("#sgo-open-sectors").addEventListener("click", () => showFeature("sectors"));
@@ -678,30 +680,34 @@
   $("#sgo-open-rename").addEventListener("click", () => showFeature("rename"));
   $("#sgo-open-missions").addEventListener("click", () => showFeature("missions"));
   missions = globalThis.SGOMissions.mount($("#sgo-missions-feature"), {
-    getDocument, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !war?.isWorking && !intel?.isWorking
+    getDocument, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !war?.isWorking && !intel?.isWorking && !mercenaries?.isWorking
   });
   guardian = globalThis.SGOGuardian.mount($("#sgo-guardian-feature"), {
-    getDocument, log, storage, rankingContainer: $("#sgo-ranking"), canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking,
+    getDocument, log, storage, rankingContainer: $("#sgo-ranking"), canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking && !mercenaries?.isWorking,
     revealGame, navigate: async url => { await flushWrites(); location.assign(url); }
   });
   sectors = globalThis.SGOSectors.mount($("#sgo-sectors-feature"), {
-    getDocument, log, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking, revealGame,
+    getDocument, log, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking && !mercenaries?.isWorking, revealGame,
     navigate: async url => { await flushWrites(); location.assign(url); }
   });
   war = globalThis.SGOWar.mount($("#sgo-war-defense-panel"), {
     getDocument, postDocument: (url, body) => getDocument(url, { method: "POST", body }),
-    storage, log, revealGame, canEdit: () => !run?.active && !busy && !population?.isWorking && !parks?.isWorking && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking,
+    storage, log, revealGame, canEdit: () => !run?.active && !busy && !population?.isWorking && !parks?.isWorking && !rename?.isWorking && !intel?.isWorking && !missions?.isWorking && !mercenaries?.isWorking,
     navigate: async url => { await flushWrites(); location.assign(url); }
   });
   rename = globalThis.SGORename.mount($("#sgo-rename-feature"), {
     getDocument, postDocument: (url, body) => getDocument(url, { method: "POST", body }),
-    storage, log, canEdit: () => !run?.active && !busy && !parks?.isWorking && !war?.isWorking && !intel?.isWorking && !missions?.isWorking,
+    storage, log, canEdit: () => !run?.active && !busy && !parks?.isWorking && !war?.isWorking && !intel?.isWorking && !missions?.isWorking && !mercenaries?.isWorking,
     onRenamed: () => war.syncRenames()
   });
   intel = globalThis.SGOWarIntel.mount($("#sgo-war-intel-panel"), {
     getDocument, postDocument: (url, body) => getDocument(url, { method: "POST", body }),
-    storage, log, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !war?.isWorking && !missions?.isWorking,
+    storage, log, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !war?.isWorking && !missions?.isWorking && !mercenaries?.isWorking,
     revealGame, navigate: async url => { await intel.flush(); await flushWrites(); location.assign(url); }
+  });
+  mercenaries = globalThis.SGOMercenaries.mount($("#sgo-mercenary-feature"), {
+    getDocument, postDocument: (url, body) => getDocument(url, { method: "POST", body }),
+    storage, log, canEdit: () => !run?.active && !busy && !population?.isWorking && !parks?.isWorking && !rename?.isWorking && !war?.isWorking && !intel?.isWorking && !missions?.isWorking
   });
   function showWarTab(selected, save = true) {
     for (const name of ["defense", "intel"]) {
