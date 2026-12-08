@@ -41,7 +41,6 @@
       <nav class="sgo-navigation" aria-label="Funkcie rozšírenia"><button type="button" id="sgo-back" hidden>&larr; Všetky funkcie</button><span id="sgo-feature-name">Prehľad funkcií</span></nav>
       <section id="sgo-home">
         <section id="sgo-guardian-feature" aria-label="Prehľad"></section>
-        <section id="sgo-mercenary-feature" aria-label="Sledovanie žoldákov"></section>
         <div class="sgo-feature-grid">
         <button type="button" class="sgo-feature-card" id="sgo-open-attacks" title="Typy útokov, jednotky, cooldown a denník"><span class="sgo-feature-icon">01</span><span><strong>Útok na RR</strong></span></button>
         <button type="button" class="sgo-feature-card" id="sgo-open-population" title="Výpočet a predvyplnenie výroben na planétach"><span class="sgo-feature-icon">02</span><span><strong>Ideálne zaľudnenie</strong></span></button>
@@ -50,6 +49,7 @@
         <button type="button" class="sgo-feature-card" id="sgo-open-parks" title="Doplnenie SDI, BS a parkov"><span class="sgo-feature-icon">05</span><span><strong>Dostavby</strong></span></button>
         <button type="button" class="sgo-feature-card" id="sgo-open-rename" title="Vyhľadanie a premenovanie vlastných planét"><span class="sgo-feature-icon">06</span><span><strong>Premenovanie planét</strong></span></button>
         <button type="button" class="sgo-feature-card" id="sgo-open-missions" title="Liečenie, XP a vysielanie taktických tímov"><span class="sgo-feature-icon">07</span><span><strong>Misie</strong></span></button>
+        <button type="button" class="sgo-feature-card" id="sgo-open-mercenaries" title="Sledovanie ceny a nákup žoldákov pre Battle Pass"><span class="sgo-feature-icon">08</span><span><strong>Žoldáci</strong></span></button>
         </div>
         <section id="sgo-ranking" aria-label="TOP 3 hráčov celkovo"></section>
       </section>
@@ -87,6 +87,7 @@
       <section id="sgo-parks-feature" hidden></section>
       <section id="sgo-rename-feature" hidden></section>
       <section id="sgo-missions-feature" hidden></section>
+      <section id="sgo-mercenary-feature" aria-label="Sledovanie žoldákov" hidden></section>
       <footer class="sgo-footer"><span class="sgo-footer-dot" aria-hidden="true"></span><span id="sgo-latest">Všetko pod kontrolou. Čakám na nastavenie.</span></footer>
     </div>`;
   document.body.append(root);
@@ -152,7 +153,7 @@
   let missions;
   let mercenaries;
   function showFeature(feature, save = true) {
-    const selected = ["attacks", "population", "sectors", "war", "parks", "rename", "missions"].includes(feature) ? feature : "home";
+    const selected = ["attacks", "population", "sectors", "war", "parks", "rename", "missions", "mercenaries"].includes(feature) ? feature : "home";
     root.dataset.feature = selected;
     $("#sgo-home").hidden = selected !== "home";
     $("#sgo-attacks-feature").hidden = selected !== "attacks";
@@ -162,8 +163,9 @@
     $("#sgo-war-feature").hidden = selected !== "war";
     $("#sgo-rename-feature").hidden = selected !== "rename";
     $("#sgo-missions-feature").hidden = selected !== "missions";
+    $("#sgo-mercenary-feature").hidden = selected !== "mercenaries";
     $("#sgo-back").hidden = selected === "home";
-    $("#sgo-feature-name").textContent = { home: "Prehľad funkcií", attacks: "Útok na RR", population: "Ideálne zaľudnenie", sectors: "Naše sektory", war: "Vojna", parks: "Dostavby", rename: "Premenovanie planét", missions: "Misie" }[selected];
+    $("#sgo-feature-name").textContent = { home: "Prehľad funkcií", attacks: "Útok na RR", population: "Ideálne zaľudnenie", sectors: "Naše sektory", war: "Vojna", parks: "Dostavby", rename: "Premenovanie planét", missions: "Misie", mercenaries: "Žoldáci" }[selected];
     if (selected === "home") guardian?.render();
     if (selected === "attacks") loadTargets();
     if (selected === "population") population?.refresh();
@@ -679,6 +681,7 @@
   $("#sgo-open-war").addEventListener("click", () => showFeature("war"));
   $("#sgo-open-rename").addEventListener("click", () => showFeature("rename"));
   $("#sgo-open-missions").addEventListener("click", () => showFeature("missions"));
+  $("#sgo-open-mercenaries").addEventListener("click", () => showFeature("mercenaries"));
   missions = globalThis.SGOMissions.mount($("#sgo-missions-feature"), {
     getDocument, canEdit: () => !run?.active && !busy && !parks?.isWorking && !rename?.isWorking && !war?.isWorking && !intel?.isWorking && !mercenaries?.isWorking
   });

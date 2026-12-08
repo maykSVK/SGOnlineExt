@@ -17,6 +17,8 @@
     ["mercenaries", "Žoldnieri", 1600], ["nation", "Národnosť", 1700], ["policy", "Druhá politika", 1800]
   ];
   const clean = value => String(value || "").replace(/\s+/g, " ").trim();
+  const sameTarget = (left, right) => typeof left === "string" && typeof right === "string" &&
+    clean(left) !== "" && clean(left).toLowerCase() === clean(right).toLowerCase();
   const fieldFor = id => FIELDS.find(field => field[0] === id);
   const validPlanetSprite = value => Number.isInteger(value) && value >= 1 && value <= 40;
 
@@ -123,7 +125,7 @@
     if (!/^(vitezstvi|porazka|prohra)/.test(outcome)) throw new Error("Hra nevrátila rozpoznaný výsledok špionáže.");
     const result = doc.querySelector("#datapl");
     if (!clean(result.textContent).includes(request.planet) ||
-      clean(doc.querySelector("#obranj > .n")?.textContent) !== request.target) {
+      !sameTarget(clean(doc.querySelector("#obranj > .n")?.textContent), request.target)) {
       throw new Error("Výsledok nepotvrdzuje vybraného hráča a planétu.");
     }
     const unit = [...doc.querySelectorAll("#nasej tr")].find(row => C.normalize(row.textContent).includes("sonda"));
@@ -148,7 +150,7 @@
     return [...doc.querySelectorAll(".recon-report")].filter(report => {
       const link = report.querySelector(".recon-report-target a[href]");
       if (!link) return false;
-      return new URL(link.getAttribute("href"), "https://stargame-online.cz/game.php").searchParams.get("hledat") === target;
+      return sameTarget(new URL(link.getAttribute("href"), "https://stargame-online.cz/game.php").searchParams.get("hledat"), target);
     }).map(report => ({
       meta: clean(report.querySelector(".recon-report-meta")?.textContent),
       direction: clean(report.querySelector(".recon-report-target")?.textContent),
@@ -162,7 +164,7 @@
     for (const element of doc.querySelectorAll(".recon-report")) {
       const link = element.querySelector(".recon-report-target a[href]");
       if (!link || link.getAttribute("data-utocnik") !== owner ||
-        new URL(link.getAttribute("href"), "https://stargame-online.cz/game.php").searchParams.get("hledat") !== target) continue;
+        !sameTarget(new URL(link.getAttribute("href"), "https://stargame-online.cz/game.php").searchParams.get("hledat"), target)) continue;
       const summary = element.querySelector(".summary");
       if (!/spionazni utok/.test(C.normalize(summary?.textContent || "")) ||
         !/zjistili jsme informace/.test(C.normalize(summary?.textContent || ""))) continue;
@@ -193,11 +195,11 @@
     let changed = false;
     for (const item of imported) {
       const existing = reports.find(report => (report.owner === item.owner && report.reportId && report.reportId === item.reportId) ||
-        (report.owner === item.owner && report.target === item.target && report.planet === item.planet &&
+        (report.owner === item.owner && sameTarget(report.target, item.target) && report.planet === item.planet &&
           report.field === item.field && report.value === item.value && Math.abs(report.time - item.time) < 60000));
       if (!existing) { reports.push(item); changed = true; }
       else if (item.planetSprite !== undefined && existing.planetSprite === undefined &&
-        existing.owner === item.owner && existing.target === item.target && existing.planet === item.planet &&
+        existing.owner === item.owner && sameTarget(existing.target, item.target) && existing.planet === item.planet &&
         existing.field === item.field && existing.value === item.value && existing.outcome === "success") {
         existing.planetSprite = item.planetSprite; changed = true;
       }
@@ -208,13 +210,13 @@
 
   function relevantReports(reports, owner, target, planets) {
     const names = new Set(planets.map(planet => planet.value));
-    return reports.filter(report => report.owner !== owner || report.target !== target || names.has(report.planet));
+    return reports.filter(report => report.owner !== owner || !sameTarget(report.target, target) || names.has(report.planet));
   }
 
   function knownPlanetTypes(reports, owner, target) {
     const latest = new Map();
     for (const report of reports) {
-      if (report.owner !== owner || report.target !== target || report.field !== "type" || report.outcome !== "success") continue;
+      if (report.owner !== owner || !sameTarget(report.target, target) || report.field !== "type" || report.outcome !== "success") continue;
       const previous = latest.get(report.planet);
       if (!previous || report.time > previous.time) latest.set(report.planet, report);
     }
@@ -223,7 +225,7 @@
   function knownPlanets(reports, owner, target) {
     const planets = new Map();
     for (const report of reports) {
-      if (report.owner !== owner || report.target !== target || report.outcome !== "success") continue;
+      if (report.owner !== owner || !sameTarget(report.target, target) || report.outcome !== "success") continue;
       if (!planets.has(report.planet)) planets.set(report.planet, new Map());
       const fields = planets.get(report.planet);
       if (!fields.has(report.field) || fields.get(report.field).time < report.time) fields.set(report.field, report);
@@ -329,7 +331,7 @@
       if (planets.some(item => item.value === selected)) planet.value = selected;
     }
     function saveSelection() {
-      if (!snapshot || !target || snapshot.target !== target || snapshot.owner !== owner) return;
+      if (!snapshot || !target || !sameTarget(snapshot.target, target) || snapshot.owner !== owner) return;
       snapshot = { ...snapshot, planet: $("#sgo-intel-planet").value, field: select.value, attackType: $("#sgo-intel-attack-type").value };
       const value = snapshot;
       snapshotWrites = snapshotWrites.then(() => storage.set(SNAPSHOT_KEY, value)).catch(error => {
@@ -349,7 +351,7 @@
       $("#sgo-intel-prepare-planet").disabled = busy || !ready || !target || !$("#sgo-intel-planet").value;
       $("#sgo-intel-pending").hidden = !state.pending;
       const result = $("#sgo-intel-result");
-      result.hidden = !spyResult || spyResult.owner !== owner || spyResult.target !== target || spyResult.planet !== $("#sgo-intel-planet").value;
+      result.hidden = !spyResult || spyResult.owner !== owner || !sameTarget(spyResult.target, target) || spyResult.planet !== $("#sgo-intel-planet").value;
       if (!result.hidden) {
         result.dataset.outcome = spyResult.outcome;
         result.textContent = spyResult.outcome === "success"
@@ -364,7 +366,7 @@
       findings.replaceChildren();
       const latest = new Map();
       for (const report of [...state.reports].sort((a, b) => a.time - b.time)) {
-        if (report.owner === owner && report.target === target && report.planet === $("#sgo-intel-planet").value && report.outcome === "success") latest.set(report.field, report);
+        if (report.owner === owner && sameTarget(report.target, target) && report.planet === $("#sgo-intel-planet").value && report.outcome === "success") latest.set(report.field, report);
       }
       const overview = $("#sgo-intel-planet-overview");
       overview.replaceChildren();
@@ -543,7 +545,7 @@
         });
         if (verifiedPlanets) log(`Vojnový prieskum: odstránených ${removed} zastaraných zistení pre ${name}; planéty už nie sú v aktuálnom zozname.`);
         else log(`Vojnový prieskum: čistenie zistení pre ${name} nebolo možné, aktuálny zoznam planét nie je overený.`);
-        const previous = snapshot?.owner === currentOwner && snapshot.target === name ? snapshot : null;
+        const previous = snapshot?.owner === currentOwner && sameTarget(snapshot.target, name) ? snapshot : null;
         const nextPlanets = verifiedPlanets ? entry.planets : previous?.planets || [];
         const next = {
           owner: currentOwner, target: name, planets: nextPlanets,
@@ -708,7 +710,7 @@
       } finally { busy = false; render(); }
     });
     $("#sgo-intel-target").addEventListener("input", () => {
-      if (clean($("#sgo-intel-target").value) !== target) {
+      if (!sameTarget(clean($("#sgo-intel-target").value), target)) {
         target = ""; planets = []; recent = []; reconNext = null; reconVisited = new Set(); reconPages = 0; reconPlanetsVerified = false;
         $("#sgo-intel-planet").replaceChildren();
         status("Zadaj presné meno hráča a načítaj jeho planéty.");

@@ -22,6 +22,28 @@ test("mission controls stack above a separately scrollable log", () => {
   assert.match(css, /\.sgo-missions-log\s*\{[^}]*overflow:\s*auto/);
 });
 
+test("mercenary watcher has its own persistent navigation section", () => {
+  const home = source.slice(source.indexOf('<section id="sgo-home">'), source.indexOf('<section id="sgo-attacks-feature"'));
+  assert.match(home, /id="sgo-open-mercenaries"/);
+  assert.doesNotMatch(home, /id="sgo-mercenary-feature"/);
+  assert.ok(source.includes('$("#sgo-open-mercenaries").addEventListener("click", () => showFeature("mercenaries"))'));
+  const code = source.slice(source.indexOf("  function showFeature("), source.indexOf("  function status("));
+  const elements = new Map(), data = {}, root = { dataset: {} };
+  const $ = key => { if (!elements.has(key)) elements.set(key, {}); return elements.get(key); };
+  const context = vm.createContext({ $, data, root, guardian: { render() {} }, persist() {} });
+  vm.runInContext(code, context);
+  vm.runInContext('showFeature("mercenaries")', context);
+  assert.equal($("#sgo-home").hidden, true);
+  assert.equal($("#sgo-mercenary-feature").hidden, false);
+  assert.equal(data.feature, "mercenaries");
+  $("#sgo-mercenary-feature").watchState = "running";
+  vm.runInContext('showFeature("home")', context);
+  assert.equal($("#sgo-mercenary-feature").hidden, true);
+  assert.equal($("#sgo-mercenary-feature").watchState, "running");
+  vm.runInContext('showFeature(data.feature = "mercenaries", false)', context);
+  assert.equal($("#sgo-mercenary-feature").hidden, false);
+});
+
 function mount(data, mobile) {
   const elements = new Map();
   const element = key => {

@@ -2,7 +2,8 @@
 
 Tampermonkey userscript aj lokalne rozsirenie Manifest V3 pre kompatibilne prehliadace.
 Funkcie su dostupne z hlavneho menu: **Utok na RR**, **Idealne zaludnenie**,
-**Nase sektory**, **Vojna** a **Dostavby**.
+**Nase sektory**, **Vojna**, **Dostavby**, **Premenovanie planet**, **Misie**
+a **Zoldaci**.
 Volitelna synchronizacia posiela iba historiu zrebovani do nastaveneho Gistu.
 Doplnok nepozaduje pristup k hernemu heslu.
 Tampermonkey stahuje instalaciu a aktualizacie z GitHubu.
@@ -48,11 +49,10 @@ spracovany pocet z celkoveho poctu; pri strankovani, sledovani NN a inych
 operaciach s neznamou dlzkou zobrazuje priebezny stav bez odhadovaneho percenta.
 Zastavenie nevrati akcie, ktore uz boli odoslane.
 
-### Prehlad na hlavnom paneli
+### Zoldaci
 
-#### Sledovanie zoldakov
-
-Tlacidlo **Sledovat** cita ulohu Battle Passu a aktualnu cenu z jednotiek.
+V samostatnej sekcii **Zoldaci** tlacidlo **Sledovat** cita ulohu Battle Passu
+a aktualnu cenu z jednotiek. Navrat do hlavneho menu sledovanie nezastavi.
 Pred prvou zistenou zmenou ceny kontroluje priblizne kazdych 10–20 sekund,
 potom kazdych 55–65 sekund. Pri cene striktne nizsej ako limit ulohy overi
 stav este raz a nakupi najviac zostavajuci a dostupny pocet. Po potvrdenom
@@ -66,6 +66,8 @@ zariadeniach. Nespustaj ho na viacerych zariadeniach naraz. Ak sa po odoslani
 nepodari potvrdit narast Battle Passu aj jednotiek, doplnok sa zastavi a
 dalsi nakup zablokuje az do rucnej kontroly a potvrdenia. Stop nevrati
 uz odoslany nakup.
+
+### Prehlad na hlavnom paneli
 
 Pat kompaktnych riadkov hore na hlavnom prehlade zobrazuje denny bonus, Hernu,
 posledne hlasenie NN z rasovej posty, stav dobijania Vala Mal Doran a stav
@@ -136,7 +138,10 @@ zobrazuju aj najcastejsie tazene cisla zo zachytenych zrebovani.
 #### Vojna
 
 Vojna ma dve zalozky: **Moja obrana** a **Utocny prieskum**. V prieskume
-zadaj presne meno hraca a klikni na **Nacitat**. Vyber dostupnu planetu a
+zadaj presne meno hraca a klikni na **Nacitat**.
+Meno sa porovnava bez rozlisovania velkych a malych pismen, ale diakritika
+zostava vyznamna.
+Vyber dostupnu planetu a
 pozadovanu informaciu; tlacidlo **Odoslat spionaz** ihned odosle jeden utok
 s poctom sond podla tabulky (napr. 900 na SDI, 1000 na BS, 1400 na
 univerzaly). Uspech nie je zaruceny a sondy mozu padnut. Cooldown ani limit

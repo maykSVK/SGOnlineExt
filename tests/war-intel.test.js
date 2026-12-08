@@ -65,6 +65,11 @@ test("spy results distinguish zero from failure and check target, planet and los
   assert.throws(() => I.readResult(resultDoc({ value: "???" }), request), /hodnotu/);
 });
 
+test("spy result accepts a differently capitalized target but not a different name", () => {
+  assert.equal(I.readResult(resultDoc({ target: "jared" }), request).outcome, "success");
+  assert.throws(() => I.readResult(resultDoc({ target: "Jareď" }), request), /hráča a planétu/);
+});
+
 test("successful text findings use the value after the verified green discovery marker", () => {
   const type = { ...request, field: "type" };
   const doc = resultDoc({ sent: 500, losses: 150, label: "Typ planety", green: ["Zjištěno", "Vrak lodi"] });
@@ -111,6 +116,13 @@ test("imports only verified outgoing spy findings from the report page", () => {
   assert.equal(planet[0].value, "Vrak lodi");
 });
 
+test("recon matches target capitalization without conflating different accented names", () => {
+  const entries = [archivedSpy({ target: "jared" }), archivedSpy({ target: "Jareď", id: "124" })];
+  const doc = { querySelectorAll: () => entries };
+  assert.equal(I.readSpyReports(doc, "mayk", "Jared").length, 1);
+  assert.equal(I.readRecent(doc, "Jared").length, 1);
+});
+
 test("planet sprites come only from the verified type result or report", () => {
   const type = { ...request, field: "type" };
   const options = { sent: 500, green: ["Zjištěno", "Vrak lodi"], imageClass: "pln pln-80 pln-80-16" };
@@ -138,6 +150,9 @@ test("a matching archived report enriches an old finding without duplicating it"
   assert.equal(old.planetSprite, undefined);
   assert.equal(I.mergeReports(merged.reports, [incoming]).changed, false);
   assert.equal(I.mergeReports([{ ...old, value: "Iný typ", reportId: "123" }], [incoming]).reports[0].planetSprite, undefined);
+  const caseVariant = { ...incoming, target: "jared" };
+  assert.equal(I.mergeReports([old], [caseVariant]).reports.length, 1);
+  assert.equal(I.mergeReports([old], [caseVariant]).reports[0].planetSprite, 16);
 });
 test("recon imports preserve more than 300 findings and isolate report IDs by owner", () => {
   const reports = Array.from({ length: 301 }, (_, i) => ({
@@ -324,6 +339,27 @@ test("loading searches recon pages and displays all verified fields including un
   assert.match(other.children[1].children[3].textContent, /SDI: 200/);
   assert.match(get("scan-status").textContent, /Dostupný archív bol prejdený/);
   assert.equal(state.posts, 0);
+});
+
+test("mixed-case target loads and displays existing and archived findings and accepts its spy result", async t => {
+  const stored = { ...request, target: "jared", field: "sdi", outcome: "success", label: "SDI", value: "77", losses: 0 };
+  const stale = { ...stored, planet: "Lost" };
+  const other = { ...stored, target: "Jareď", planet: "Lost" };
+  const { api, state, get } = fixture(t, new Map([[I.KEY, { pending: null, reports: [stored, stale, other] }]]));
+  state.archived = [archivedSpy({ target: "jared", sent: 500, label: "Typ planety", value: "Les" })];
+  await api.initialized;
+  get("target").value = "Jared"; await api.load();
+  assert.equal(state.saved.get(I.KEY).reports.length, 3);
+  assert.ok(state.saved.get(I.KEY).reports.some(report => report.target === "Jareď" && report.planet === "Lost"));
+  assert.ok(!state.saved.get(I.KEY).reports.some(report => report.target === "jared" && report.planet === "Lost"));
+  assert.equal(get("reports").children.length, 1);
+  assert.match(get("types").children[0].children[1].children[3].textContent, /SDI: 77/);
+  state.result = { target: "jared", sent: 500, label: "Typ planety", green: ["Zjištěno", "Les"] };
+  state.field = "type"; state.probes = "500"; get("field").value = "type";
+  await api.send();
+  assert.equal(state.posts, 1);
+  assert.equal(state.saved.get(I.KEY).pending, null);
+  assert.match(get("status").textContent, /Typ planety: Les/);
 });
 
 test("recon city counts show the latest successful finding next to the planet type and survive reopening", async t => {
